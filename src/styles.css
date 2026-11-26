@@ -142,3 +142,4 @@ td .btn.ghost{padding:4px 12px;font-size:12px}
   .menu-list{display:flex}
 }
 @media print{.menu{display:none!important}.layout{display:block}}
+.item.editing{outline:2px solid var(--accent);outline-offset:3px}

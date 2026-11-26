@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { sb } from '../supabase'
 import { JENIS, fmt, today, normKelas } from '../lib/util'
 
@@ -11,6 +11,8 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
   const [busy, setBusy] = useState(false)
   const [q, setQ] = useState('')
   const [fs, setFs] = useState('')
+  const [editId, setEditId] = useState(null)
+  const formRef = useRef(null)
 
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }))
   const kelasList = useMemo(() => kelas.map((k) => k.nama), [kelas])
@@ -20,15 +22,39 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
   )
   const staf = me.peran === 'bk' || me.peran === 'admin'
 
+  const bolehUbah = (k) =>
+    k.user_id === user.id || staf || (me.peran === 'wali_kelas' && k.kelas && k.kelas === me.kelas_wali)
+
+  function mulaiUbah(k) {
+    setF({
+      tgl: k.tgl, kelas: k.kelas || '', nama: k.nama, jenis: k.jenis, lv: k.lv,
+      deskripsi: k.deskripsi || '', tindak_lanjut: k.tindak_lanjut || '',
+    })
+    setEditId(k.id); setErr('')
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  function batalUbah() {
+    setEditId(null); setErr(''); setF(kosong())
+  }
+
   async function simpan() {
     if (!f.nama.trim()) { setErr('Nama siswa wajib diisi.'); return }
     setBusy(true); setErr('')
-    const { error } = await sb.from('kasus').insert({
+    const isi = {
       tgl: f.tgl || today(), kelas: normKelas(f.kelas), nama: f.nama.trim(), jenis: f.jenis, lv: f.lv,
       deskripsi: f.deskripsi.trim(), tindak_lanjut: f.tindak_lanjut.trim(),
-    })
-    if (error) setErr('Gagal menyimpan: ' + error.message)
-    else { setF((p) => ({ ...p, nama: '', deskripsi: '', tindak_lanjut: '' })); await reload() }
+    }
+    if (editId) {
+      const { data, error } = await sb.from('kasus').update(isi).eq('id', editId).select('id')
+      if (error) setErr('Gagal menyimpan perubahan: ' + error.message)
+      else if (!data?.length) setErr('Perubahan tidak disimpan: Anda tidak memiliki izin mengubah catatan ini.')
+      else { setEditId(null); setF(kosong()); await reload() }
+    } else {
+      const { error } = await sb.from('kasus').insert(isi)
+      if (error) setErr('Gagal menyimpan: ' + error.message)
+      else { setF((p) => ({ ...p, nama: '', deskripsi: '', tindak_lanjut: '' })); await reload() }
+    }
     setBusy(false)
   }
 
@@ -52,8 +78,9 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
 
   return (
     <>
-      <section className="sheet">
-        <h2>Catat kasus baru</h2>
+      <section className="sheet" ref={formRef}>
+        <h2>{editId ? 'Ubah catatan kasus' : 'Catat kasus baru'}</h2>
+        {editId && <p className="hint">Anda sedang mengubah catatan untuk <b>{f.nama || 'siswa'}</b>.</p>}
         <div className="row">
           <div><label htmlFor="fTgl">Tanggal</label><input id="fTgl" type="date" value={f.tgl} onChange={set('tgl')} /></div>
           <div>
@@ -79,7 +106,8 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
         <textarea id="fDesk" placeholder="Apa yang terjadi, kapan, dan di mana?" value={f.deskripsi} onChange={set('deskripsi')} />
         <label htmlFor="fTL">Tindak lanjut</label>
         <input id="fTL" placeholder="mis. Teguran lisan, panggil orang tua" value={f.tindak_lanjut} onChange={set('tindak_lanjut')} />
-        <button className="btn" type="button" disabled={busy} onClick={simpan}>Simpan catatan</button>
+        <button className="btn" type="button" disabled={busy} onClick={simpan}>{editId ? 'Simpan perubahan' : 'Simpan catatan'}</button>
+        {editId && <button className="btn ghost" type="button" style={{ marginTop: 12 }} onClick={batalUbah}>Batal</button>}
         <div role="alert" style={{ color: 'var(--bad)', fontSize: 13, marginTop: 8 }}>{err}</div>
       </section>
 
@@ -98,7 +126,7 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
         {rows.map((k) => {
           const mine = k.user_id === user.id
           return (
-            <article key={k.id} className={'item' + (k.selesai ? ' done' : '')}>
+            <article key={k.id} className={'item' + (k.selesai ? ' done' : '') + (k.id === editId ? ' editing' : '')}>
               <div className="top"><strong>{k.nama}</strong><span className={'tag ' + k.lv}>{k.lv}</span></div>
               <div className="meta">
                 {fmt(k.tgl)}{k.kelas ? ` · Kelas ${k.kelas}` : ''} · {k.jenis}
@@ -112,6 +140,7 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
                     {k.selesai ? 'Buka kembali' : 'Tandai selesai'}
                   </button>
                 )}
+                {bolehUbah(k) && <button className="btn ghost" type="button" onClick={() => mulaiUbah(k)}>Ubah</button>}
                 {mine && <button className="btn ghost" type="button" onClick={() => hapus(k)}>Hapus</button>}
               </div>
             </article>
