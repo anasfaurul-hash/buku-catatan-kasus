@@ -1,0 +1,32 @@
+# Buku Kasus Kelas (Vite + React + Supabase)
+
+Aplikasi pencatatan kasus harian di kelas, dengan login guru, data siswa per kelas, dan impor dari Excel.
+
+## 1. Siapkan Supabase
+1. Buat project di https://supabase.com.
+2. Buka **SQL Editor**, jalankan berurutan: `sql/1-schema.sql`, `sql/2-guru.sql`, `sql/3-siswa.sql`, `sql/4-kelas.sql`, `5-ganti-siswa.sql`, `6-guru-tambah.sql`.
+3. Buka **Project Settings → API**, salin **Project URL** dan **anon public key**.
+4. Daftar satu akun lewat aplikasi, lalu jalankan baris `update public.guru set peran = 'admin' ...`
+   (di bagian akhir `sql/2-guru.sql`, setelah mengganti emailnya) untuk menjadikannya Admin pertama.
+
+## 2. Jalankan lokal (opsional)
+```bash
+cp .env.example .env.local   # isi URL dan anon key
+npm install
+npm run dev
+```
+
+## 3. Deploy ke Vercel
+1. Unggah folder ini ke repositori GitHub.
+2. Di Vercel: **Add New → Project**, pilih repositori. Framework otomatis terdeteksi sebagai **Vite**.
+3. Tambahkan Environment Variables: `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY`.
+4. Klik **Deploy**.
+5. Di Supabase, buka **Authentication → URL Configuration**: isi **Site URL** dengan alamat Vercel Anda
+   (mis. `https://nama-proyek.vercel.app`) agar tautan konfirmasi email mengarah ke aplikasi.
+
+Alternatif lewat CLI: `npm i -g vercel` lalu `vercel` di folder ini.
+
+## Catatan
+- Kunci anon aman berada di frontend karena data dilindungi Row Level Security di database.
+- Jangan pernah memakai kunci `service_role` di frontend.
+- Format Excel: kolom NIS, Nama, Kelas, JK. Template ada di `public/template-data-siswa.xlsx`.
