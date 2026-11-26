@@ -1,0 +1,123 @@
+import { useMemo, useState } from 'react'
+import { sb } from '../supabase'
+import { JENIS, fmt, today, normKelas } from '../lib/util'
+
+const TINGKAT = ['Ringan', 'Sedang', 'Berat']
+const kosong = () => ({ tgl: today(), kelas: '', nama: '', jenis: JENIS[0], lv: 'Ringan', deskripsi: '', tindak_lanjut: '' })
+
+export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
+  const [f, setF] = useState(kosong)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [q, setQ] = useState('')
+  const [fs, setFs] = useState('')
+
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }))
+  const kelasList = useMemo(() => kelas.map((k) => k.nama), [kelas])
+  const namaList = useMemo(
+    () => siswa.filter((s) => !f.kelas || s.kelas === normKelas(f.kelas)).map((s) => s.nama),
+    [siswa, f.kelas]
+  )
+  const staf = me.peran === 'bk' || me.peran === 'admin'
+
+  async function simpan() {
+    if (!f.nama.trim()) { setErr('Nama siswa wajib diisi.'); return }
+    setBusy(true); setErr('')
+    const { error } = await sb.from('kasus').insert({
+      tgl: f.tgl || today(), kelas: normKelas(f.kelas), nama: f.nama.trim(), jenis: f.jenis, lv: f.lv,
+      deskripsi: f.deskripsi.trim(), tindak_lanjut: f.tindak_lanjut.trim(),
+    })
+    if (error) setErr('Gagal menyimpan: ' + error.message)
+    else { setF((p) => ({ ...p, nama: '', deskripsi: '', tindak_lanjut: '' })); await reload() }
+    setBusy(false)
+  }
+
+  async function toggle(k) {
+    await sb.from('kasus').update({ selesai: !k.selesai }).eq('id', k.id)
+    reload()
+  }
+
+  async function hapus(k) {
+    if (!confirm('Hapus catatan ini?')) return
+    await sb.from('kasus').delete().eq('id', k.id)
+    reload()
+  }
+
+  const needle = q.toLowerCase().trim()
+  const rows = kasus.filter((k) => {
+    if (fs === 'buka' && k.selesai) return false
+    if (fs === 'selesai' && !k.selesai) return false
+    return !needle || `${k.nama} ${k.deskripsi} ${k.jenis} ${k.kelas}`.toLowerCase().includes(needle)
+  })
+
+  return (
+    <>
+      <section className="sheet">
+        <h2>Catat kasus baru</h2>
+        <div className="row">
+          <div><label htmlFor="fTgl">Tanggal</label><input id="fTgl" type="date" value={f.tgl} onChange={set('tgl')} /></div>
+          <div>
+            <label htmlFor="fKelas">Kelas</label>
+            <input id="fKelas" list="dlKelas" placeholder="mis. 8B" autoComplete="off" value={f.kelas} onChange={set('kelas')} />
+            <datalist id="dlKelas">{kelasList.map((k) => <option key={k} value={k} />)}</datalist>
+          </div>
+        </div>
+        <label htmlFor="fNama">Nama siswa</label>
+        <input id="fNama" list="dlNama" placeholder="Nama lengkap" autoComplete="off" value={f.nama} onChange={set('nama')} />
+        <datalist id="dlNama">{namaList.map((n, i) => <option key={n + i} value={n} />)}</datalist>
+        <label htmlFor="fJenis">Jenis kasus</label>
+        <select id="fJenis" value={f.jenis} onChange={set('jenis')}>{JENIS.map((j) => <option key={j}>{j}</option>)}</select>
+        <label>Tingkat</label>
+        <div className="seg" role="radiogroup">
+          {TINGKAT.map((t) => (
+            <label key={t}>
+              <input type="radio" name="lv" value={t} checked={f.lv === t} onChange={set('lv')} /><span>{t}</span>
+            </label>
+          ))}
+        </div>
+        <label htmlFor="fDesk">Kronologi singkat</label>
+        <textarea id="fDesk" placeholder="Apa yang terjadi, kapan, dan di mana?" value={f.deskripsi} onChange={set('deskripsi')} />
+        <label htmlFor="fTL">Tindak lanjut</label>
+        <input id="fTL" placeholder="mis. Teguran lisan, panggil orang tua" value={f.tindak_lanjut} onChange={set('tindak_lanjut')} />
+        <button className="btn" type="button" disabled={busy} onClick={simpan}>Simpan catatan</button>
+        <div role="alert" style={{ color: 'var(--bad)', fontSize: 13, marginTop: 8 }}>{err}</div>
+      </section>
+
+      <section className="list">
+        <div className="bar">
+          <input type="search" placeholder="Cari nama atau isi catatan" aria-label="Cari" value={q} onChange={(e) => setQ(e.target.value)} />
+          <select aria-label="Filter status" value={fs} onChange={(e) => setFs(e.target.value)}>
+            <option value="">Semua</option><option value="buka">Belum selesai</option><option value="selesai">Selesai</option>
+          </select>
+        </div>
+        {!rows.length && (
+          <div className="empty">
+            {kasus.length ? 'Tidak ada catatan yang cocok dengan pencarian.' : 'Belum ada catatan. Isi formulir di atas untuk mencatat kasus pertama.'}
+          </div>
+        )}
+        {rows.map((k) => {
+          const mine = k.user_id === user.id
+          return (
+            <article key={k.id} className={'item' + (k.selesai ? ' done' : '')}>
+              <div className="top"><strong>{k.nama}</strong><span className={'tag ' + k.lv}>{k.lv}</span></div>
+              <div className="meta">
+                {fmt(k.tgl)}{k.kelas ? ` · Kelas ${k.kelas}` : ''} · {k.jenis}
+                {!mine && ` · oleh ${k.guru?.nama || k.guru?.email || 'guru lain'}`}
+              </div>
+              {k.deskripsi && <p>{k.deskripsi}</p>}
+              {k.tindak_lanjut && <div className="fu">Tindak lanjut: {k.tindak_lanjut}</div>}
+              <div className="acts">
+                {(mine || staf || (me.peran === 'wali_kelas' && k.kelas && k.kelas === me.kelas_wali)) && (
+                  <button className="btn ghost" type="button" onClick={() => toggle(k)}>
+                    {k.selesai ? 'Buka kembali' : 'Tandai selesai'}
+                  </button>
+                )}
+                {mine && <button className="btn ghost" type="button" onClick={() => hapus(k)}>Hapus</button>}
+              </div>
+            </article>
+          )
+        })}
+      </section>
+    </>
+  )
+}

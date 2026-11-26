@@ -1,0 +1,46 @@
+export const LABEL = { guru: 'Guru', wali_kelas: 'Wali kelas', bk: 'Guru BK', admin: 'Admin' }
+
+export const JENIS = [
+  'Terlambat', 'Tidak mengerjakan tugas', 'Mengganggu pembelajaran', 'Perkelahian / konflik',
+  'Tidak hadir tanpa keterangan', 'Pelanggaran seragam', 'Kesehatan', 'Prestasi / hal positif', 'Lainnya',
+]
+
+export const today = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export const fmt = (s) => {
+  try {
+    return new Date(s + 'T00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  } catch { return s }
+}
+
+export const normKelas = (v) => String(v ?? '').trim().toUpperCase().replace(/\s+/g, '')
+export const normJk = (v) => {
+  const c = String(v ?? '').trim().charAt(0).toUpperCase()
+  return c === 'L' ? 'L' : c === 'P' || c === 'W' ? 'P' : ''
+}
+export const kunci = (r) => (r.nis ? `n:${r.nis}` : `m:${String(r.nama).toLowerCase()}|${r.kelas}`)
+export const tingkatDari = (n) => {
+  const m = /^(\d{1,2})/.exec(n)
+  return m ? parseInt(m[1], 10) : null
+}
+export const urutKelas = (a, b) => a.localeCompare(b, 'id', { numeric: true })
+export const bolehKelola = (me) => me.peran === 'admin' || me.peran === 'wali_kelas'
+export const pesanDb = (e) =>
+  e?.code === '42501' ? 'Anda hanya boleh mengelola siswa di kelas yang Anda walikan.'
+  : e?.code === '23503' ? 'Kelas belum terdaftar. Minta Admin menambahkannya di tab Kelas.'
+  : e?.code === '23505' ? 'Data ganda: NIS/NIP atau email sudah dipakai.'
+  : e?.message || String(e)
+
+export const bulanIni = () => today().slice(0, 7)
+export const labelBulan = (ym) => {
+  const [y, m] = ym.split('-').map(Number)
+  return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+}
+export const geserBulan = (ym, d) => {
+  const [y, m] = ym.split('-').map(Number)
+  const t = new Date(y, m - 1 + d, 1)
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`
+}

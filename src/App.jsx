@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'react'
+import { sb, configured } from './supabase'
+import Auth from './components/Auth'
+import Main from './components/Main'
+
+function Setup() {
+  return (
+    <section className="sheet">
+      <h2>Konfigurasi belum lengkap</h2>
+      <p className="hint">
+        Variabel lingkungan <b>VITE_SUPABASE_URL</b> dan <b>VITE_SUPABASE_ANON_KEY</b> belum diisi.
+        Tambahkan di Vercel (Project Settings → Environment Variables) atau di file <b>.env.local</b>,
+        lalu build ulang.
+      </p>
+    </section>
+  )
+}
+
+export default function App() {
+  const [session, setSession] = useState(undefined)
+
+  useEffect(() => {
+    if (!sb) { setSession(null); return }
+    sb.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  return (
+    <div className="wrap">
+      {!configured ? <Setup />
+        : session === undefined ? <p className="hint">Memuat…</p>
+        : session ? <Main user={session.user} />
+        : <Auth />}
+    </div>
+  )
+}
