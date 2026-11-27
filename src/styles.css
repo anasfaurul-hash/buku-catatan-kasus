@@ -143,3 +143,20 @@ td .btn.ghost{padding:4px 12px;font-size:12px}
 }
 @media print{.menu{display:none!important}.layout{display:block}}
 .item.editing{outline:2px solid var(--accent);outline-offset:3px}
+
+/* ===== Tema: warna & mode ===== */
+.tema-bar{display:flex;justify-content:flex-end;position:relative;margin-bottom:14px;z-index:20}
+.tema{position:relative}
+.tema-panel{position:absolute;right:0;top:calc(100% + 12px);width:min(300px,86vw);padding:18px}
+.swatches{display:flex;gap:14px;margin-top:6px;flex-wrap:wrap}
+.sw{width:36px;height:36px;border-radius:50%;border:0;cursor:pointer;box-shadow:var(--raise-s)}
+.sw[aria-pressed=true]{box-shadow:inset 2px 2px 4px rgba(0,0,0,.35),0 0 0 3px var(--bg),0 0 0 5px var(--accent)}
+:root[data-theme="light"][data-warna="biru"]{--bg:#e1e9f2;--sd:#b6c3d4;--sl:#ffffff;--ink:#17304f;--muted:#4f647d;--accent:#2a5fa8;--g1:#3f78c4;--g2:#2a5aa0}
+:root[data-theme="dark"][data-warna="biru"]{--bg:#1a2433;--sd:#0f1622;--sl:#263449;--ink:#e3ecf7;--muted:#9aabc2;--accent:#7fb2f0;--g1:#3f78c4;--g2:#2a5aa0}
+:root[data-theme="light"][data-warna="ungu"]{--bg:#e9e4f2;--sd:#c2b8d6;--sl:#ffffff;--ink:#2b1f4a;--muted:#6a5d85;--accent:#6b3fb0;--g1:#7c55c6;--g2:#5a37a0}
+:root[data-theme="dark"][data-warna="ungu"]{--bg:#231d33;--sd:#14101f;--sl:#322a47;--ink:#ece6f7;--muted:#aa9fc4;--accent:#b79bf0;--g1:#7c55c6;--g2:#5a37a0}
+:root[data-theme="light"][data-warna="oranye"]{--bg:#f2e8dc;--sd:#d3c0a8;--sl:#ffffff;--ink:#4a2c10;--muted:#7d6048;--accent:#b85a12;--g1:#c96a1e;--g2:#a64c10}
+:root[data-theme="dark"][data-warna="oranye"]{--bg:#2b2118;--sd:#17110b;--sl:#3b2e22;--ink:#f5eadf;--muted:#c0aa94;--accent:#f0a868;--g1:#c96a1e;--g2:#a64c10}
+:root[data-theme="light"][data-warna="rose"]{--bg:#f3e4e8;--sd:#d6bcc4;--sl:#ffffff;--ink:#4a1c2c;--muted:#85606d;--accent:#b02e5c;--g1:#c63d6d;--g2:#a82853}
+:root[data-theme="dark"][data-warna="rose"]{--bg:#2e1b23;--sd:#190d12;--sl:#402730;--ink:#f7e5ea;--muted:#c7a3b0;--accent:#f08fb0;--g1:#c63d6d;--g2:#9f2650}
+@media print{.tema-bar{display:none!important}}

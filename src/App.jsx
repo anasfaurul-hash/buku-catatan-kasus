@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb, configured } from './supabase'
 import Auth from './components/Auth'
 import Main from './components/Main'
+import Tema from './components/Tema'
 
 function Setup() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
 
   return (
     <div className="wrap">
+      <div className="tema-bar noprint"><Tema /></div>
       {!configured ? <Setup />
         : session === undefined ? <p className="hint">Memuat…</p>
         : session ? <Main user={session.user} />
