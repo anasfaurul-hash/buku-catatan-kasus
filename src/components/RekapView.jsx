@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { fmt, urutKelas, bulanIni, geserBulan, labelBulan } from '../lib/util'
+import { Kop, TandaTangan } from './Kop'
+import { SEKOLAH } from '../config/sekolah'
 
 const TINGKAT = [['Berat', 'var(--bad)'], ['Sedang', 'var(--warn)'], ['Ringan', 'var(--ok)']]
 
@@ -55,6 +57,11 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
       `Dibanding bulan sebelumnya (${lalu} kasus), jumlahnya ${selisih > 0 ? `naik ${selisih}` : selisih < 0 ? `turun ${-selisih}` : 'tidak berubah'}.`
     : ''
 
+  function imprimir() {
+    document.body.classList.remove('cetak-dokumen')
+    window.print()
+  }
+
   async function unduh() {
     setBusy(true)
     try {
@@ -102,13 +109,14 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
           )}
         </div>
         <div className="acts" style={{ marginTop: 16 }}>
-          <button className="btn ghost" type="button" onClick={() => window.print()}>Cetak / simpan PDF</button>
+          <button className="btn ghost" type="button" onClick={imprimir}>Cetak / simpan PDF</button>
           <button className="btn ghost" type="button" disabled={busy || !daftar.length} onClick={unduh}>Unduh Excel</button>
         </div>
       </section>
 
       <div className="printonly">
-        <h2>Rekap Catatan Kasus — {labelBulan(bulan)}{kf ? ` — Kelas ${kf}` : ''}</h2>
+        <Kop />
+        <h2 className="dok-judul">Rekap Catatan Kasus — {labelBulan(bulan)}{kf ? ` — Kelas ${kf}` : ''}</h2>
         <p>Dicetak oleh {me.nama || user.email} pada {fmt(new Date().toISOString().slice(0, 10))}</p>
       </div>
 
@@ -152,6 +160,9 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
           </section>
         </>
       )}
+      <div className="printonly">
+        <TandaTangan kolom={[{ jabatan: 'Wali Kelas / Guru BK' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
+      </div>
     </>
   )
 }

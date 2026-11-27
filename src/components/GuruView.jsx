@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { sb } from '../supabase'
 import { LABEL } from '../lib/util'
+import { cetakDokumen } from '../lib/cetak'
 import TambahGuru from './TambahGuru'
 import GantiSandi from './GantiSandi'
 
@@ -88,6 +89,7 @@ export default function GuruView({ me, reloadMe }) {
       {me.peran === 'admin' && (
         <section className="sheet">
           <h2>Data guru</h2>
+          <button className="btn ghost" type="button" style={{ marginBottom: 12 }} onClick={() => cetakDokumen({ tipe: 'guru', guru: daftar })}>Cetak daftar guru</button>
           <p className="hint">
             Atur peran dan kelas perwalian. Wali kelas melihat kasus kelasnya, guru BK dan admin melihat semua kasus.
           </p>

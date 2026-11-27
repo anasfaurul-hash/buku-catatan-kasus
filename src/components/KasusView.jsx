@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { sb } from '../supabase'
+import { cetakDokumen } from '../lib/cetak'
 import { JENIS, fmt, today, normKelas } from '../lib/util'
 
 const TINGKAT = ['Ringan', 'Sedang', 'Berat']
@@ -140,6 +141,7 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
                     {k.selesai ? 'Buka kembali' : 'Tandai selesai'}
                   </button>
                 )}
+                <button className="btn ghost" type="button" onClick={() => cetakDokumen({ tipe: 'kasus', k, oleh: mine ? me.nama || user.email : k.guru?.nama || k.guru?.email || '' })}>Cetak</button>
                 {bolehUbah(k) && <button className="btn ghost" type="button" onClick={() => mulaiUbah(k)}>Ubah</button>}
                 {mine && <button className="btn ghost" type="button" onClick={() => hapus(k)}>Hapus</button>}
               </div>

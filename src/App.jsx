@@ -3,6 +3,7 @@ import { sb, configured } from './supabase'
 import Auth from './components/Auth'
 import Main from './components/Main'
 import Tema from './components/Tema'
+import DokumenCetak from './components/DokumenCetak'
 
 function Setup() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
   }, [])
 
   return (
+    <>
     <div className="wrap">
       <div className="tema-bar noprint"><Tema /></div>
       {!configured ? <Setup />
@@ -35,5 +37,7 @@ export default function App() {
         : session ? <Main user={session.user} />
         : <Auth />}
     </div>
+    <DokumenCetak />
+    </>
   )
 }

@@ -3,6 +3,7 @@ import { sb } from '../supabase'
 import { bolehKelola, normKelas, urutKelas, pesanDb } from '../lib/util'
 import { bacaFile } from '../lib/excel'
 import { simpanSiswa, gantiSiswa } from '../lib/siswaDb'
+import { cetakDokumen } from '../lib/cetak'
 
 export default function SiswaView({ siswa, me, reload }) {
   const boleh = bolehKelola(me)
@@ -138,6 +139,9 @@ export default function SiswaView({ siswa, me, reload }) {
             <summary>
               Kelas {k} <span className="muted">· {arr.length} siswa (L {arr.filter((s) => s.jk === 'L').length}, P {arr.filter((s) => s.jk === 'P').length})</span>
             </summary>
+            <div className="acts" style={{ marginTop: 14 }}>
+              <button className="btn ghost" type="button" onClick={() => cetakDokumen({ tipe: 'siswa', kelas: k, siswa: arr })}>Cetak daftar kelas {k}</button>
+            </div>
             <div className="tw">
               <table>
                 <thead><tr><th>No</th><th>NIS</th><th>Nama</th><th>JK</th>{boleh && <th />}</tr></thead>

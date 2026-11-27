@@ -160,3 +160,32 @@ td .btn.ghost{padding:4px 12px;font-size:12px}
 :root[data-theme="light"][data-warna="rose"]{--bg:#f3e4e8;--sd:#d6bcc4;--sl:#ffffff;--ink:#4a1c2c;--muted:#85606d;--accent:#b02e5c;--g1:#c63d6d;--g2:#a82853}
 :root[data-theme="dark"][data-warna="rose"]{--bg:#2e1b23;--sd:#190d12;--sl:#402730;--ink:#f7e5ea;--muted:#c7a3b0;--accent:#f08fb0;--g1:#c63d6d;--g2:#9f2650}
 @media print{.tema-bar{display:none!important}}
+
+/* ===== Kop surat & dokumen cetak ===== */
+.dokumen{display:none}
+.kop{display:flex;align-items:center;gap:16px;padding-bottom:6px;margin-bottom:16px;border-bottom:4px double #000;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.kop-logo{width:27mm;height:auto;flex:none}
+.kop-teks{flex:1;text-align:center;font-family:Arial,Helvetica,sans-serif;line-height:1.3}
+.kop-yayasan{font-size:18pt;font-weight:800;color:#3b6a22;letter-spacing:.2px}
+.kop-nama{font-size:15pt;font-weight:800;color:#3b6a22}
+.kop-alamat{font-size:10.5pt;color:#4a7c2e}
+.kop-email{font-size:10.5pt;color:#000}
+.dok-judul{text-align:center;font-size:13pt;margin:18px 0 14px;text-decoration:underline;color:#000}
+.ttd{margin-top:28px;font-size:11pt;color:#000;break-inside:avoid}
+.ttd-tgl{text-align:right;margin-bottom:8px}
+.ttd-baris{display:flex;justify-content:space-around;text-align:center;gap:12px}
+.ttd-baris>div{flex:1}
+.ttd-ruang{height:64px}
+@media print{
+  @page{size:A4;margin:12mm 14mm}
+  header{display:none!important}
+  body.cetak-dokumen .wrap{display:none!important}
+  .dokumen{display:block;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:11pt}
+  .dokumen table{width:100%;border-collapse:collapse}
+  .dokumen .dok-tbl th,.dokumen .dok-tbl td{border:1px solid #000;padding:5px 8px;color:#000;font-size:10.5pt;text-align:left}
+  .dokumen .dok-tbl th{background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .dokumen .dok-info td{border:0;padding:4px 6px;vertical-align:top;color:#000;font-size:11pt}
+  .dokumen .dok-info td:first-child{width:30%}
+  .dokumen .dok-info td:nth-child(2){width:3%}
+  .printonly .dok-judul{margin-top:6px}
+}
