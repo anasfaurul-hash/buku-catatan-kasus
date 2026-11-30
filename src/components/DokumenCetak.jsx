@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Kop, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
 import { LABEL, fmt } from '../lib/util'
@@ -66,30 +66,19 @@ export function IsiDokumen({ dok }) {
   return null
 }
 
-/** Dipasang sekali di App. Mendengarkan permintaan cetak, lalu membuka dialog cetak. */
-export default function DokumenCetak() {
-  const [dok, setDok] = useState(null)
-
-  useEffect(() => {
-    const h = (e) => setDok(e.detail)
-    window.addEventListener('cetak-dokumen', h)
-    return () => window.removeEventListener('cetak-dokumen', h)
-  }, [])
-
-  useEffect(() => {
-    if (!dok) return undefined
-    const selesai = () => document.body.classList.remove('cetak-dokumen')
-    document.body.classList.add('cetak-dokumen')
-    window.addEventListener('afterprint', selesai, { once: true })
-    const t = setTimeout(() => window.print(), 200)
-    return () => { clearTimeout(t); window.removeEventListener('afterprint', selesai) }
-  }, [dok])
-
-  if (!dok) return null
+/** Halaman pratinjau dokumen. Selama tampil, aplikasi disembunyikan sehingga yang tercetak hanya dokumen. */
+export default function DokumenCetak({ dok, onTutup }) {
+  useEffect(() => { window.scrollTo(0, 0) }, [])
   return (
-    <div className="dokumen">
-      <Kop />
-      <IsiDokumen dok={dok} />
+    <div className="dok-halaman">
+      <div className="dok-bar noprint">
+        <button className="btn ghost" type="button" onClick={onTutup}>← Kembali</button>
+        <button className="btn" type="button" onClick={() => window.print()}>Cetak / simpan PDF</button>
+      </div>
+      <div className="dokumen">
+        <Kop />
+        <IsiDokumen dok={dok} />
+      </div>
     </div>
   )
 }

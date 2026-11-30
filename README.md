@@ -4,7 +4,7 @@ Aplikasi pencatatan kasus harian di kelas, dengan login guru, data siswa per kel
 
 ## 1. Siapkan Supabase
 1. Buat project di https://supabase.com.
-2. Buka **SQL Editor**, jalankan berurutan: `sql/1-schema.sql`, `sql/2-guru.sql`, `sql/3-siswa.sql`, `sql/4-kelas.sql`, `5-ganti-siswa.sql`, `6-guru-tambah.sql`.
+2. Buka **SQL Editor**, jalankan berurutan: `sql/1-schema.sql`, `sql/2-guru.sql`, `sql/3-siswa.sql`, `sql/4-kelas.sql`, `5-ganti-siswa.sql`, `6-guru-tambah.sql`, `9-mufrodat-kehadiran.sql` (modul setoran mufrodat dan kehadiran).
 3. Buka **Project Settings → API**, salin **Project URL** dan **anon public key**.
 4. Daftar satu akun lewat aplikasi, lalu jalankan baris `update public.guru set peran = 'admin' ...`
    (di bagian akhir `sql/2-guru.sql`, setelah mengganti emailnya) untuk menjadikannya Admin pertama.

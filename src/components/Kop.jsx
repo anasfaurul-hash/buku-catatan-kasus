@@ -1,5 +1,5 @@
 import { SEKOLAH } from '../config/sekolah'
-import { today, fmtPendek } from '../lib/util'
+import { today, fmtPendek, fmt } from '../lib/util'
 
 /** Kop surat madrasah (logo + identitas + garis ganda). Hanya tampil saat dicetak. */
 export function Kop() {
@@ -31,6 +31,18 @@ export function TandaTangan({ kolom, tanggal = today() }) {
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+/** Kepala laporan yang hanya tampil saat dicetak: kop + judul + keterangan. */
+export function KepalaCetak({ judul, sub, pencetak }) {
+  return (
+    <div className="printonly">
+      <Kop />
+      <h2 className="dok-judul">{judul}</h2>
+      {sub && <p style={{ textAlign: 'center', margin: '0 0 8px' }}>{sub}</p>}
+      <p>Dicetak oleh {pencetak} pada {fmt(today())}</p>
     </div>
   )
 }

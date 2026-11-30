@@ -50,3 +50,14 @@ export const fmtPendek = (s) => {
     return new Date(s + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
   } catch { return s }
 }
+
+export const rentangBulan = (ym) => ({ awal: `${ym}-01`, akhir: `${geserBulan(ym, 1)}-01` })
+export const daftarBulan = (...tambahan) => {
+  const s = new Set([bulanIni(), ...tambahan])
+  for (let i = 1; i <= 11; i++) s.add(geserBulan(bulanIni(), -i))
+  return [...s].sort().reverse()
+}
+/** Daftar nama kelas yang boleh dikelola: wali kelas hanya kelasnya, admin/BK semua kelas. */
+export const kelasBoleh = (kelas, me) =>
+  me.peran === 'wali_kelas' ? (me.kelas_wali ? [me.kelas_wali] : []) : kelas.map((k) => k.nama)
+export const byNama = (a, b) => a.nama.localeCompare(b.nama, 'id')

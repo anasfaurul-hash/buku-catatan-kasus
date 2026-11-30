@@ -58,7 +58,6 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
     : ''
 
   function imprimir() {
-    document.body.classList.remove('cetak-dokumen')
     window.print()
   }
 

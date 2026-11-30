@@ -1,25 +1,27 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
-import { LABEL, fmt, today } from '../lib/util'
+import { LABEL, fmt, today, bulanIni, urutKelas } from '../lib/util'
 import { muatSiswa } from '../lib/siswaDb'
-import { urutKelas, bulanIni, geserBulan, labelBulan } from '../lib/util'
-import KelasView from './KelasView'
-import RekapView from './RekapView'
-import KasusView from './KasusView'
+import Menu from './Menu'
+import Dasbor from './Dasbor'
+import WaliKasus from './WaliKasus'
+import SetoranMufrodat from './SetoranMufrodat'
+import KehadiranAmalan from './KehadiranAmalan'
 import SiswaView from './SiswaView'
+import KelasView from './KelasView'
 import GuruView from './GuruView'
 
-// Penanda versi: bila angka ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-11-27 · kop-cetak'
+// Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
+const APP_VERSION = '2026-11-30 · setoran-sederhana'
 
 export default function Main({ user }) {
   const [me, setMe] = useState({ id: user.id, peran: 'guru', nama: '' })
   const [kasus, setKasus] = useState([])
   const [siswa, setSiswa] = useState([])
   const [kelas, setKelas] = useState([])
-  const [tab, setTab] = useState('k')
+  const [halaman, setHalaman] = useState('dasbor')
+  const [kasusTab, setKasusTab] = useState('catatan')
   const [bulanRekap, setBulanRekap] = useState(bulanIni())
-  const [menuBuka, setMenuBuka] = useState(false)
   const [errs, setErrs] = useState({})
   const gagal = useCallback((k, m) => setErrs((p) => ({ ...p, [k]: m })), [])
 
@@ -50,85 +52,81 @@ export default function Main({ user }) {
 
   useEffect(() => { loadMe(); loadKasus(); loadSiswa(); loadKelas() }, [loadMe, loadKasus, loadSiswa, loadKelas])
 
-  const t = today()
-  // Wali kelas hanya mengakses catatan kasus (dan pengaturan akunnya sendiri)
-  const tabs = me.peran === 'wali_kelas'
-    ? [['k', 'Catatan kasus'], ['r', 'Rekap'], ['g', 'Akun']]
-    : [['k', 'Catatan kasus'], ['r', 'Rekap'], ['s', 'Data siswa'], ['c', 'Kelas'], ['g', 'Guru']]
-  // Pengingat rekap: 3 hari terakhir bulan berjalan, dan 3 hari pertama bulan berikutnya
-  const sekarang = new Date()
-  const akhirBulan = new Date(sekarang.getFullYear(), sekarang.getMonth() + 1, 0).getDate()
-  const pengingat = sekarang.getDate() >= akhirBulan - 2
-    ? { bulan: bulanIni(), teks: `Akhir bulan sudah dekat. Lihat rekap kasus ${labelBulan(bulanIni())}.` }
-    : sekarang.getDate() <= 3
-      ? { bulan: geserBulan(bulanIni(), -1), teks: `Rekap kasus ${labelBulan(geserBulan(bulanIni(), -1))} sudah bisa dilihat.` }
-      : null
-  const izin = (id) => tabs.some(([t]) => t === id)
-  useEffect(() => { if (!izin(tab)) setTab('k') })
+  // Struktur menu mengikuti peran
+  const peran = me.peran
+  const pengelola = peran === 'wali_kelas' || peran === 'bk' || peran === 'admin'
+  const tree = useMemo(() => [
+    { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
+    {
+      label: 'Wali kelas', ikon: '👥',
+      anak: [
+        { id: 'kasus', label: 'Catatan kasus dan rekap bulanan' },
+        ...(pengelola ? [
+          { id: 'mufrodat', label: 'Setoran Vocab / Mufrodat dan rekap bulanan' },
+          { id: 'khulasoh', label: 'Kehadiran Khulasoh / Waqiah dan rekap bulanan' },
+        ] : []),
+      ],
+    },
+    ...(peran === 'wali_kelas' ? [] : [
+      { id: 'siswa', label: 'Data siswa', ikon: '🎓' },
+      { id: 'kelas', label: 'Kelas', ikon: '🏫' },
+    ]),
+    { id: 'guru', label: peran === 'wali_kelas' ? 'Akun' : 'Guru', ikon: '⚙️' },
+  ], [peran, pengelola])
+
+  const semua = tree.flatMap((t) => (t.anak ? t.anak : [t]))
+  const izin = (id) => semua.some((m) => m.id === id)
+  useEffect(() => { if (!izin(halaman)) setHalaman('dasbor') })
+  const judul = semua.find((m) => m.id === halaman)?.label || 'Dasbor'
+
+  const buka = (id, sub) => {
+    if (id === 'kasus' && sub) setKasusTab(sub)
+    setHalaman(id)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   return (
     <>
       <header>
         <div className="eye">Pencatatan harian</div>
         <h1>Buku Kasus <em>Kelas</em></h1>
-        <p>{fmt(t)}</p>
+        <p>{fmt(today())}</p>
         <div className="acct" role="status">
-          <span>
-            Masuk sebagai <b>{me.nama || user.email}</b> ({LABEL[me.peran] || 'Guru'}).
-          </span>
+          <span>Masuk sebagai <b>{me.nama || user.email}</b> ({LABEL[me.peran] || 'Guru'}).</span>
           <button className="btn ghost" type="button" onClick={() => sb.auth.signOut()}>Keluar</button>
         </div>
       </header>
 
       {user.user_metadata?.ganti_sandi && (
-        <div className="acct" role="alert" style={{ marginBottom: 20 }}>
+        <div className="acct" role="alert" style={{ marginTop: 16 }}>
           <span>Anda masih memakai kata sandi awal.</span>
-          <button className="btn ghost" type="button" onClick={() => setTab('g')}>Ganti sekarang</button>
+          <button className="btn ghost" type="button" onClick={() => buka('guru')}>Ganti sekarang</button>
         </div>
       )}
 
-      {pengingat && tab !== 'r' && (
-        <div className="acct" role="status" style={{ marginBottom: 20 }}>
-          <span>{pengingat.teks}</span>
-          <button className="btn ghost" type="button" onClick={() => { setBulanRekap(pengingat.bulan); setTab('r') }}>Buka rekap</button>
-        </div>
-      )}
+      <h2 className="halaman-judul">{judul}</h2>
 
-      <section className="today" aria-label="Ringkasan hari ini">
-        <div className="stat hl"><b>{kasus.filter((k) => k.tgl === t).length}</b><span>kasus hari ini</span></div>
-        <div className="stat"><b>{kasus.filter((k) => !k.selesai).length}</b><span>belum selesai</span></div>
-        <div className="stat"><b>{kasus.length}</b><span>total tercatat</span></div>
-      </section>
-
-      <div className="layout">
-        <nav className={'menu' + (menuBuka ? ' open' : '')} aria-label="Menu utama">
-          <button className="menu-toggle" type="button" aria-expanded={menuBuka} onClick={() => setMenuBuka((v) => !v)}>
-            <span>Menu: <b>{(tabs.find(([id]) => id === tab) || tabs[0])[1]}</b></span>
-            <span aria-hidden="true">{menuBuka ? '▴' : '▾'}</span>
-          </button>
-          <div className="menu-list">
-            {tabs.map(([id, label]) => (
-              <button key={id} className="mi" type="button" aria-current={tab === id ? 'page' : undefined}
-                onClick={() => { setTab(id); setMenuBuka(false) }}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </nav>
-
-        <div className="isi">
       {Object.values(errs).filter(Boolean).map((m) => (
         <p key={m} role="alert" style={{ color: 'var(--bad)' }}>{m}</p>
       ))}
 
-      {tab === 'k' && <KasusView kasus={kasus} siswa={siswa} kelas={kelas} me={me} user={user} reload={loadKasus} />}
-      {tab === 'r' && <RekapView kasus={kasus} me={me} user={user} bulan={bulanRekap} setBulan={setBulanRekap} />}
-      {tab === 's' && izin('s') && <SiswaView siswa={siswa} me={me} reload={reloadSiswa} />}
-      {tab === 'c' && izin('c') && <KelasView kelas={kelas} siswa={siswa} me={me} reload={loadKelas} reloadSiswa={loadSiswa} reloadMe={loadMe} />}
-      {tab === 'g' && <GuruView me={me} reloadMe={loadMe} />}
-        </div>
-      </div>
+      {halaman === 'dasbor' && (
+        <Dasbor kasus={kasus} siswa={siswa} kelas={kelas} me={me} buka={buka} izin={izin} setBulanRekap={setBulanRekap} />
+      )}
+      {halaman === 'kasus' && (
+        <WaliKasus tab={kasusTab} setTab={setKasusTab} kasus={kasus} siswa={siswa} kelas={kelas} me={me} user={user}
+          reload={loadKasus} bulan={bulanRekap} setBulan={setBulanRekap} />
+      )}
+      {halaman === 'mufrodat' && izin('mufrodat') && <SetoranMufrodat siswa={siswa} kelas={kelas} me={me} />}
+      {halaman === 'khulasoh' && izin('khulasoh') && <KehadiranAmalan siswa={siswa} kelas={kelas} me={me} />}
+      {halaman === 'siswa' && izin('siswa') && <SiswaView siswa={siswa} me={me} reload={reloadSiswa} />}
+      {halaman === 'kelas' && izin('kelas') && (
+        <KelasView kelas={kelas} siswa={siswa} me={me} reload={loadKelas} reloadSiswa={loadSiswa} reloadMe={loadMe} />
+      )}
+      {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} />}
+
       <p className="hint noprint" style={{ marginTop: 32, textAlign: 'center' }}>Versi aplikasi: {APP_VERSION}</p>
+      <Menu tree={tree} aktif={halaman} onPilih={buka} />
     </>
   )
 }

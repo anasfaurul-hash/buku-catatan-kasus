@@ -20,6 +20,13 @@ function Setup() {
 
 export default function App() {
   const [session, setSession] = useState(undefined)
+  const [dok, setDok] = useState(null)
+
+  useEffect(() => {
+    const h = (e) => setDok(e.detail)
+    window.addEventListener('cetak-dokumen', h)
+    return () => window.removeEventListener('cetak-dokumen', h)
+  }, [])
 
   useEffect(() => {
     if (!sb) { setSession(null); return }
@@ -30,14 +37,14 @@ export default function App() {
 
   return (
     <>
-    <div className="wrap">
+    <div className="wrap" hidden={Boolean(dok)}>
       <div className="tema-bar noprint"><Tema /></div>
       {!configured ? <Setup />
         : session === undefined ? <p className="hint">Memuat…</p>
         : session ? <Main user={session.user} />
         : <Auth />}
     </div>
-    <DokumenCetak />
+    {dok && <DokumenCetak dok={dok} onTutup={() => setDok(null)} />}
     </>
   )
 }
