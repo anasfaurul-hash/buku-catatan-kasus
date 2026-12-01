@@ -12,7 +12,7 @@ import KelasView from './KelasView'
 import GuruView from './GuruView'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-11-30 · setoran-sederhana'
+const APP_VERSION = '2026-11-30 · setoran-tampilan'
 
 export default function Main({ user }) {
   const [me, setMe] = useState({ id: user.id, peran: 'guru', nama: '' })

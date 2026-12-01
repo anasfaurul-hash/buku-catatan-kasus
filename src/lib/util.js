@@ -61,3 +61,9 @@ export const daftarBulan = (...tambahan) => {
 export const kelasBoleh = (kelas, me) =>
   me.peran === 'wali_kelas' ? (me.kelas_wali ? [me.kelas_wali] : []) : kelas.map((k) => k.nama)
 export const byNama = (a, b) => a.nama.localeCompare(b.nama, 'id')
+
+export const geserHari = (tgl, d) => {
+  const t = new Date(tgl + 'T00:00')
+  t.setDate(t.getDate() + d)
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+}

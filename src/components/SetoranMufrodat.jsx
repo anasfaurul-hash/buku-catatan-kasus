@@ -1,101 +1,120 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
-import { today, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
+import { today, fmt, geserHari, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
 import { ambilSemua } from '../lib/data'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
 
-const PILIHAN = [['Setor', 'Setor'], ['Belum setor', 'Belum']]
+const IkonCek = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 13l4 4L14 8" /><path d="M10 15l2 2L22 8" />
+  </svg>
+)
+const IkonSimpan = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /><path d="M7 3v6h8V3" /><rect x="7" y="14" width="10" height="7" />
+  </svg>
+)
 
 function Input({ siswa, kelas, me }) {
   const boleh = kelasBoleh(kelas, me)
   const [tgl, setTgl] = useState(today())
   const [kl, setKl] = useState('')
+  const [materi, setMateri] = useState('')
   const [isi, setIsi] = useState({})
+  const [tercatat, setTercatat] = useState(false)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const kelasAktif = boleh.includes(kl) ? kl : boleh[0] || ''
   const murid = useMemo(() => siswa.filter((s) => s.kelas === kelasAktif).sort(byNama), [siswa, kelasAktif])
 
   const muat = useCallback(async () => {
-    if (!kelasAktif) { setIsi({}); return }
-    const { data, error } = await sb.from('setoran_mufrodat').select('id,nama,status').eq('tgl', tgl).eq('kelas', kelasAktif)
+    if (!kelasAktif) { setIsi({}); setTercatat(false); return }
+    const { data, error } = await sb.from('setoran_mufrodat').select('nama,status,materi').eq('tgl', tgl).eq('kelas', kelasAktif)
     if (error) { setMsg('Gagal memuat: ' + error.message); return }
     const m = {}
-    data.forEach((d) => { m[d.nama] = { id: d.id, status: d.status } })
+    data.forEach((d) => { m[d.nama] = d.status })
     setIsi(m)
+    setTercatat(data.length > 0)
+    setMateri(data.find((d) => d.materi)?.materi || '')
   }, [tgl, kelasAktif])
   useEffect(() => { muat() }, [muat])
 
-  const pilih = (nama, status) => setIsi((p) => ({ ...p, [nama]: { ...p[nama], status: p[nama]?.status === status ? '' : status } }))
-  const semua = (status) => setIsi((p) => Object.fromEntries(murid.map((s) => [s.nama, { ...p[s.nama], status }])))
+  // Siswa yang belum punya catatan dianggap "Belum setor"
+  const status = (s) => isi[s.nama] || 'Belum setor'
+  const pilih = (nama, st) => setIsi((p) => ({ ...p, [nama]: st }))
+  const setorSemua = () => setIsi(Object.fromEntries(murid.map((s) => [s.nama, 'Setor'])))
+  const nSetor = murid.filter((s) => status(s) === 'Setor').length
 
   async function simpan() {
-    const rows = []
-    const hapus = []
-    murid.forEach((s) => {
-      const d = isi[s.nama]
-      if (!d) return
-      if (!d.status) { if (d.id) hapus.push(d.id); return }
-      rows.push({ tgl, kelas: kelasAktif, nama: s.nama, nis: s.nis || null, status: d.status })
-    })
-    if (!rows.length && !hapus.length) { setMsg('Belum ada siswa yang ditandai.'); return }
+    if (!murid.length) return
     setBusy(true); setMsg('')
-    try {
-      if (rows.length) {
-        const { error } = await sb.from('setoran_mufrodat').upsert(rows, { onConflict: 'tgl,kelas,nama' })
-        if (error) throw error
-      }
-      if (hapus.length) {
-        const { error } = await sb.from('setoran_mufrodat').delete().in('id', hapus)
-        if (error) throw error
-      }
-      setMsg(`Tersimpan: ${rows.filter((r) => r.status === 'Setor').length} setor, ${rows.filter((r) => r.status !== 'Setor').length} belum setor.`)
-      await muat()
-    } catch (e) { setMsg('Gagal menyimpan: ' + e.message) }
+    const rows = murid.map((s) => ({
+      tgl, kelas: kelasAktif, nama: s.nama, nis: s.nis || null, materi: materi.trim() || null, status: status(s),
+    }))
+    const { error } = await sb.from('setoran_mufrodat').upsert(rows, { onConflict: 'tgl,kelas,nama' })
+    if (error) setMsg('Gagal menyimpan: ' + error.message)
+    else { setMsg(`Tersimpan: ${nSetor} setor, ${murid.length - nSetor} belum setor.`); await muat() }
     setBusy(false)
   }
 
-  const hitung = (st) => murid.filter((s) => isi[s.nama]?.status === st).length
+  if (!boleh.length) {
+    return (
+      <section className="sheet">
+        <p className="hint">Akun Anda belum ditetapkan sebagai wali kelas suatu kelas. Hubungi Admin.</p>
+      </section>
+    )
+  }
 
   return (
     <section className="sheet">
-      <h2>Setoran Vocab / Mufrodat</h2>
-      {!boleh.length ? (
-        <p className="hint">Akun Anda belum ditetapkan sebagai wali kelas suatu kelas. Hubungi Admin.</p>
-      ) : (
+      {boleh.length > 1 && (
         <>
-          <div className="row">
-            <div><label htmlFor="mTgl">Tanggal</label><input id="mTgl" type="date" value={tgl} onChange={(e) => setTgl(e.target.value)} /></div>
-            <div>
-              <label htmlFor="mKelas">Kelas</label>
-              <select id="mKelas" value={kelasAktif} disabled={boleh.length === 1} onChange={(e) => setKl(e.target.value)}>
-                {boleh.map((k) => <option key={k}>{k}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="acts" style={{ marginTop: 16, flexWrap: 'wrap' }}>
-            <button className="btn ghost" type="button" onClick={() => semua('Setor')}>Tandai semua setor</button>
-            <button className="btn ghost" type="button" onClick={() => semua('Belum setor')}>Tandai semua belum setor</button>
-          </div>
-          <p className="hint" style={{ marginTop: 14 }}>
-            Setor {hitung('Setor')} · Belum setor {hitung('Belum setor')} · dari {murid.length} siswa
-          </p>
-          {!murid.length && <div className="empty">Belum ada siswa di kelas {kelasAktif}.</div>}
-          {murid.map((s) => (
-            <div className="gitem" key={s.id}>
-              <strong>{s.nama}</strong>
-              <div className="pills" role="group" aria-label={`Setoran ${s.nama}`}>
-                {PILIHAN.map(([nilai, kelasCss]) => (
-                  <button key={nilai} type="button" className={'pill ' + kelasCss} aria-pressed={isi[s.nama]?.status === nilai} onClick={() => pilih(s.nama, nilai)}>{nilai}</button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <button className="btn" type="button" disabled={busy || !murid.length} onClick={simpan}>Simpan setoran</button>
-          {msg && <div role="status" className="hint" style={{ marginTop: 10 }}>{msg}</div>}
+          <label htmlFor="mKelas">Kelas</label>
+          <select id="mKelas" value={kelasAktif} onChange={(e) => setKl(e.target.value)}>
+            {boleh.map((k) => <option key={k}>{k}</option>)}
+          </select>
         </>
+      )}
+      <div className="tgl-baris">
+        <button className="circ" type="button" aria-label="Hari sebelumnya" onClick={() => setTgl(geserHari(tgl, -1))}>‹</button>
+        <input type="date" aria-label="Tanggal setoran" value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} />
+        <button className="circ" type="button" aria-label="Hari berikutnya" onClick={() => setTgl(geserHari(tgl, 1))}>›</button>
+      </div>
+
+      <button className="btn ghost aksi" type="button" onClick={setorSemua}><IkonCek /> Setor semua</button>
+      <button className="btn aksi" type="button" disabled={busy || !murid.length} onClick={simpan}><IkonSimpan /> Simpan</button>
+
+      <input style={{ marginTop: 18 }} aria-label="Materi atau bab" placeholder="Materi / bab hari ini (opsional)" value={materi} onChange={(e) => setMateri(e.target.value)} />
+      <p className="hint" style={{ margin: '14px 0 10px' }}>{fmt(tgl)} · {tercatat ? 'sudah dicatat' : 'belum dicatat'}</p>
+      {msg && <div role="status" className="hint">{msg}</div>}
+
+      <div className="chips">
+        <span className="chip">Setor: <b>{nSetor}</b></span>
+        <span className="chip">Belum setor: <b>{murid.length - nSetor}</b></span>
+      </div>
+
+      {!murid.length ? <div className="empty">Belum ada siswa di kelas {kelasAktif}.</div> : (
+        <div className="tw tabel-setor">
+          <table>
+            <thead><tr><th>No</th><th>Siswa</th><th>Keterangan</th></tr></thead>
+            <tbody>
+              {murid.map((s, i) => (
+                <tr key={s.id}>
+                  <td>{i + 1}</td>
+                  <td><div className="nm">{s.nama}</div><div className="nis">NIS {s.nis || '-'}</div></td>
+                  <td>
+                    <div className="pill-kol" role="group" aria-label={`Setoran ${s.nama}`}>
+                      <button type="button" className="pill Setor" aria-pressed={status(s) === 'Setor'} onClick={() => pilih(s.nama, 'Setor')}>Setor</button>
+                      <button type="button" className="pill Belum" aria-pressed={status(s) === 'Belum setor'} onClick={() => pilih(s.nama, 'Belum setor')}>Belum setor</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )
@@ -219,7 +238,7 @@ export default function SetoranMufrodat({ siswa, kelas, me }) {
   return (
     <>
       <div className="tabs noprint" role="tablist">
-        {[['input', 'Input setoran'], ['rekap', 'Rekap bulanan']].map(([id, l]) => (
+        {[['input', 'Catat'], ['rekap', 'Rekap bulanan']].map(([id, l]) => (
           <button key={id} className="tab" role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}>{l}</button>
         ))}
       </div>

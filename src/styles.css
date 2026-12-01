@@ -233,3 +233,22 @@ td .btn.ghost{padding:4px 12px;font-size:12px}
 @media print{.fmenu{display:none!important}}
 .pill.Setor[aria-pressed=true]{color:var(--ok)}
 .pill.Belum[aria-pressed=true]{color:var(--bad)}
+
+/* ===== Tampilan input setoran ===== */
+.tgl-baris{display:flex;align-items:center;gap:14px;margin:6px 0 18px}
+.tgl-baris input{flex:1;border-radius:999px;text-align:center;padding:14px 18px}
+.circ{width:50px;height:50px;flex:none;border-radius:50%;border:0;background:var(--bg);color:var(--ink);font-size:26px;line-height:1;cursor:pointer;box-shadow:var(--raise-s)}
+.circ:active{box-shadow:var(--inset)}
+.btn.aksi{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0 0 16px;padding:15px 20px;font-size:16px}
+.btn.ghost.aksi{color:var(--ink);font-weight:600}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.chips{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 18px}
+.chip{background:var(--bg);border-radius:999px;padding:9px 18px;box-shadow:var(--raise-s);font-size:15px}
+.tabel-setor{margin-top:6px;padding:4px 14px 10px}
+.tabel-setor th{padding:14px 8px}
+.tabel-setor td{padding:14px 8px;vertical-align:middle}
+.tabel-setor th:first-child,.tabel-setor td:first-child{width:36px;color:var(--muted)}
+.tabel-setor .nm{font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.tabel-setor .nis{font-size:12.5px;color:var(--muted);margin-top:3px}
+.pill-kol{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.pill-kol .pill{white-space:nowrap}
