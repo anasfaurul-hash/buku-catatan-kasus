@@ -116,6 +116,9 @@ function Input({ siswa, kelas, me }) {
           </table>
         </div>
       )}
+      {murid.length > 8 && (
+        <button className="btn aksi" type="button" style={{ marginTop: 14 }} disabled={busy} onClick={simpan}><IkonSimpan /> Simpan</button>
+      )}
     </section>
   )
 }
