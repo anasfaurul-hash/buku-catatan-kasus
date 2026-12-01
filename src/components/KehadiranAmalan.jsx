@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
-import { today, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
+import { today, fmt, geserHari, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
 import { ambilSemua } from '../lib/data'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
@@ -9,29 +9,44 @@ import { SEKOLAH } from '../config/sekolah'
 const STATUS = ['Hadir', 'Izin', 'Sakit', 'Alpa']
 const AMALAN = [['Khulasoh', 'Khulasoh'], ['Waqiah', 'Waqiah']]
 
+const IkonCek = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 13l4 4L14 8" /><path d="M10 15l2 2L22 8" />
+  </svg>
+)
+const IkonSimpan = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /><path d="M7 3v6h8V3" /><rect x="7" y="14" width="10" height="7" />
+  </svg>
+)
+
 function Input({ siswa, kelas, me }) {
   const boleh = kelasBoleh(kelas, me)
   const [tgl, setTgl] = useState(today())
   const [kl, setKl] = useState('')
   const [amalan, setAmalan] = useState('Khulasoh')
   const [isi, setIsi] = useState({})
+  const [tercatat, setTercatat] = useState(false)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const kelasAktif = boleh.includes(kl) ? kl : boleh[0] || ''
   const murid = useMemo(() => siswa.filter((s) => s.kelas === kelasAktif).sort(byNama), [siswa, kelasAktif])
 
   const muat = useCallback(async () => {
-    if (!kelasAktif) { setIsi({}); return }
-    const { data, error } = await sb.from('kehadiran_amalan').select('*').eq('tgl', tgl).eq('kelas', kelasAktif).eq('amalan', amalan)
+    if (!kelasAktif) { setIsi({}); setTercatat(false); return }
+    const { data, error } = await sb.from('kehadiran_amalan').select('id,nama,status').eq('tgl', tgl).eq('kelas', kelasAktif).eq('amalan', amalan)
     if (error) { setMsg('Gagal memuat: ' + error.message); return }
     const m = {}
     data.forEach((d) => { m[d.nama] = { id: d.id, status: d.status } })
     setIsi(m)
+    setTercatat(data.length > 0)
   }, [tgl, kelasAktif, amalan])
   useEffect(() => { muat() }, [muat])
 
   const set = (nama, status) => setIsi((p) => ({ ...p, [nama]: { ...p[nama], status: p[nama]?.status === status ? '' : status } }))
   const semuaHadir = () => setIsi((p) => Object.fromEntries(murid.map((s) => [s.nama, { ...p[s.nama], status: 'Hadir' }])))
+  const hitung = (st) => murid.filter((s) => isi[s.nama]?.status === st).length
+  const kosong = murid.filter((s) => !isi[s.nama]?.status).length
 
   async function simpan() {
     const rows = []
@@ -59,50 +74,74 @@ function Input({ siswa, kelas, me }) {
     setBusy(false)
   }
 
-  const hitung = (st) => murid.filter((s) => isi[s.nama]?.status === st).length
+  if (!boleh.length) {
+    return (
+      <section className="sheet">
+        <p className="hint">Akun Anda belum ditetapkan sebagai wali kelas suatu kelas. Hubungi Admin.</p>
+      </section>
+    )
+  }
 
   return (
     <section className="sheet">
-      <h2>Kehadiran Khulasoh / Waqiah</h2>
-      {!boleh.length ? (
-        <p className="hint">Akun Anda belum ditetapkan sebagai wali kelas suatu kelas. Hubungi Admin.</p>
-      ) : (
+      {boleh.length > 1 && (
         <>
-          <div className="row">
-            <div><label htmlFor="hTgl">Tanggal</label><input id="hTgl" type="date" value={tgl} onChange={(e) => setTgl(e.target.value)} /></div>
-            <div>
-              <label htmlFor="hKelas">Kelas</label>
-              <select id="hKelas" value={kelasAktif} disabled={boleh.length === 1} onChange={(e) => setKl(e.target.value)}>
-                {boleh.map((k) => <option key={k}>{k}</option>)}
-              </select>
-            </div>
-          </div>
-          <label>Amalan</label>
-          <div className="seg" role="radiogroup" aria-label="Amalan">
-            {AMALAN.map(([k, l]) => (
-              <label key={k}><input type="radio" name="amalan" value={k} checked={amalan === k} onChange={() => setAmalan(k)} /><span>{l}</span></label>
-            ))}
-          </div>
-          <div className="acts" style={{ marginTop: 16 }}>
-            <button className="btn ghost" type="button" onClick={semuaHadir}>Tandai semua hadir</button>
-          </div>
-          <p className="hint" style={{ marginTop: 14 }}>
-            Hadir {hitung('Hadir')} · Izin {hitung('Izin')} · Sakit {hitung('Sakit')} · Alpa {hitung('Alpa')} · dari {murid.length} siswa
-          </p>
-          {!murid.length && <div className="empty">Belum ada siswa di kelas {kelasAktif}.</div>}
-          {murid.map((s) => (
-            <div className="gitem" key={s.id}>
-              <strong>{s.nama}</strong>
-              <div className="pills" role="group" aria-label={`Kehadiran ${s.nama}`}>
-                {STATUS.map((st) => (
-                  <button key={st} type="button" className={'pill ' + st} aria-pressed={isi[s.nama]?.status === st} onClick={() => set(s.nama, st)}>{st}</button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <button className="btn" type="button" disabled={busy || !murid.length} onClick={simpan}>Simpan kehadiran</button>
-          {msg && <div role="status" className="hint" style={{ marginTop: 10 }}>{msg}</div>}
+          <label htmlFor="hKelas">Kelas</label>
+          <select id="hKelas" value={kelasAktif} onChange={(e) => setKl(e.target.value)}>
+            {boleh.map((k) => <option key={k}>{k}</option>)}
+          </select>
         </>
+      )}
+      <div className="tgl-baris">
+        <button className="circ" type="button" aria-label="Hari sebelumnya" onClick={() => setTgl(geserHari(tgl, -1))}>‹</button>
+        <input type="date" aria-label="Tanggal kehadiran" value={tgl} onChange={(e) => e.target.value && setTgl(e.target.value)} />
+        <button className="circ" type="button" aria-label="Hari berikutnya" onClick={() => setTgl(geserHari(tgl, 1))}>›</button>
+      </div>
+
+      <div className="seg" role="radiogroup" aria-label="Amalan" style={{ marginBottom: 16 }}>
+        {AMALAN.map(([k, l]) => (
+          <label key={k}><input type="radio" name="amalan" value={k} checked={amalan === k} onChange={() => setAmalan(k)} /><span>{l}</span></label>
+        ))}
+      </div>
+
+      <button className="btn ghost aksi" type="button" onClick={semuaHadir}><IkonCek /> Hadir semua</button>
+      <button className="btn aksi" type="button" disabled={busy || !murid.length} onClick={simpan}><IkonSimpan /> Simpan</button>
+
+      <p className="hint" style={{ margin: '14px 0 10px' }}>{fmt(tgl)} · {amalan} · {tercatat ? 'sudah dicatat' : 'belum dicatat'}</p>
+      {msg && <div role="status" className="hint">{msg}</div>}
+
+      <div className="chips">
+        <span className="chip">Hadir: <b>{hitung('Hadir')}</b></span>
+        <span className="chip">Izin: <b>{hitung('Izin')}</b></span>
+        <span className="chip">Sakit: <b>{hitung('Sakit')}</b></span>
+        <span className="chip">Alpa: <b>{hitung('Alpa')}</b></span>
+        {kosong > 0 && <span className="chip">Belum diisi: <b>{kosong}</b></span>}
+      </div>
+
+      {!murid.length ? <div className="empty">Belum ada siswa di kelas {kelasAktif}.</div> : (
+        <div className="tw tabel-setor">
+          <table>
+            <thead><tr><th>No</th><th>Siswa</th><th>Keterangan</th></tr></thead>
+            <tbody>
+              {murid.map((s, i) => (
+                <tr key={s.id}>
+                  <td>{i + 1}</td>
+                  <td><div className="nm">{s.nama}</div><div className="nis">NIS {s.nis || '-'}</div></td>
+                  <td>
+                    <div className="pill-grid" role="group" aria-label={`Kehadiran ${s.nama}`}>
+                      {STATUS.map((st) => (
+                        <button key={st} type="button" className={'pill ' + st} aria-pressed={isi[s.nama]?.status === st} onClick={() => set(s.nama, st)}>{st}</button>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {murid.length > 8 && (
+        <button className="btn aksi" type="button" style={{ marginTop: 14 }} disabled={busy} onClick={simpan}><IkonSimpan /> Simpan</button>
       )}
     </section>
   )
@@ -235,7 +274,7 @@ export default function KehadiranAmalan({ siswa, kelas, me }) {
   return (
     <>
       <div className="tabs noprint" role="tablist">
-        {[['input', 'Input kehadiran'], ['rekap', 'Rekap bulanan']].map(([id, l]) => (
+        {[['input', 'Catat'], ['rekap', 'Rekap bulanan']].map(([id, l]) => (
           <button key={id} className="tab" role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}>{l}</button>
         ))}
       </div>
