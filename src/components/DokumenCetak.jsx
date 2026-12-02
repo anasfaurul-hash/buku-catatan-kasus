@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Kop, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
-import { LABEL, fmt } from '../lib/util'
+import { LABEL, fmt, fmtPendek } from '../lib/util'
 
 /** Isi dokumen (tanpa logika cetak) agar mudah diuji. */
 export function IsiDokumen({ dok }) {
@@ -24,6 +24,29 @@ export function IsiDokumen({ dok }) {
           { jabatan: 'Guru Pencatat', nama: oleh }, { jabatan: 'Wali Kelas' }, { jabatan: 'Guru BK' },
           { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala },
         ]} />
+      </>
+    )
+  }
+  if (dok.tipe === 'induk') {
+    const s = dok.s
+    const lahir = [s.tempat_lahir, s.tgl_lahir ? fmtPendek(s.tgl_lahir) : ''].filter(Boolean).join(', ')
+    const baris = [
+      ['Nomor Induk Siswa (NIS)', s.nis || '-'], ['NISN', s.nisn || '-'], ['Nama lengkap', s.nama],
+      ['Jenis kelamin', s.jk === 'L' ? 'Laki-laki' : s.jk === 'P' ? 'Perempuan' : '-'],
+      ['Tempat, tanggal lahir', lahir || '-'], ['Alamat', s.alamat || '-'],
+      ['Nama ayah', s.nama_ayah || '-'], ['Nama ibu', s.nama_ibu || '-'], ['Nama wali', s.nama_wali || '-'],
+      ['No. HP orang tua / wali', s.no_hp_ortu || '-'], ['Kelas', s.kelas || '-'],
+      ['Tanggal masuk', s.tgl_masuk ? fmtPendek(s.tgl_masuk) : '-'], ['Status', s.status || 'Aktif'],
+    ]
+    return (
+      <>
+        <h3 className="dok-judul">BUKU INDUK SISWA</h3>
+        <table className="dok-info">
+          <tbody>
+            {baris.map(([a, b]) => <tr key={a}><td>{a}</td><td>:</td><td style={{ whiteSpace: 'pre-wrap' }}>{b}</td></tr>)}
+          </tbody>
+        </table>
+        <TandaTangan kolom={[{ jabatan: 'Wali Kelas' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
       </>
     )
   }
