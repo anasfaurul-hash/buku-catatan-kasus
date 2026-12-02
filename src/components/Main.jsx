@@ -7,18 +7,18 @@ import Dasbor from './Dasbor'
 import WaliKasus from './WaliKasus'
 import SetoranMufrodat from './SetoranMufrodat'
 import KehadiranAmalan from './KehadiranAmalan'
-import SiswaView from './SiswaView'
-import KelasView from './KelasView'
+import DataSiswa from './DataSiswa'
 import GuruView from './GuruView'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-11-30 · setoran-tampilan'
+const APP_VERSION = '2026-12-01 · data-siswa-lengkap'
 
 export default function Main({ user }) {
   const [me, setMe] = useState({ id: user.id, peran: 'guru', nama: '' })
   const [kasus, setKasus] = useState([])
   const [siswa, setSiswa] = useState([])
   const [kelas, setKelas] = useState([])
+  const [tahun, setTahun] = useState([])
   const [halaman, setHalaman] = useState('dasbor')
   const [kasusTab, setKasusTab] = useState('catatan')
   const [bulanRekap, setBulanRekap] = useState(bulanIni())
@@ -48,9 +48,19 @@ export default function Main({ user }) {
     else { setKelas([...data].sort((a, b) => urutKelas(a.nama, b.nama))); gagal('kelas', '') }
   }, [gagal])
 
+  const loadTahun = useCallback(async () => {
+    const { data, error } = await sb.from('tahun_pelajaran').select('*').order('nama', { ascending: false })
+    if (!error) setTahun(data)
+  }, [])
+
   const reloadSiswa = useCallback(async () => { await loadSiswa(); await loadKelas() }, [loadSiswa, loadKelas])
 
-  useEffect(() => { loadMe(); loadKasus(); loadSiswa(); loadKelas() }, [loadMe, loadKasus, loadSiswa, loadKelas])
+  useEffect(() => { loadMe(); loadKasus(); loadSiswa(); loadKelas(); loadTahun() }, [loadMe, loadKasus, loadSiswa, loadKelas, loadTahun])
+
+  // Hanya siswa/kelas berstatus aktif yang dipakai di modul lain
+  const siswaAktif = useMemo(() => siswa.filter((s) => s.aktif !== false), [siswa])
+  const kelasAktif = useMemo(() => kelas.filter((k) => k.aktif !== false), [kelas])
+  const tahunAktif = tahun.find((t) => t.aktif)?.nama
 
   // Struktur menu mengikuti peran
   const peran = me.peran
@@ -69,7 +79,6 @@ export default function Main({ user }) {
     },
     ...(peran === 'wali_kelas' ? [] : [
       { id: 'siswa', label: 'Data siswa', ikon: '🎓' },
-      { id: 'kelas', label: 'Kelas', ikon: '🏫' },
     ]),
     { id: 'guru', label: peran === 'wali_kelas' ? 'Akun' : 'Guru', ikon: '⚙️' },
   ], [peran, pengelola])
@@ -111,17 +120,17 @@ export default function Main({ user }) {
       ))}
 
       {halaman === 'dasbor' && (
-        <Dasbor kasus={kasus} siswa={siswa} kelas={kelas} me={me} buka={buka} izin={izin} setBulanRekap={setBulanRekap} />
+        <Dasbor kasus={kasus} siswa={siswaAktif} kelas={kelasAktif} me={me} buka={buka} izin={izin} setBulanRekap={setBulanRekap} tahunAktif={tahunAktif} />
       )}
       {halaman === 'kasus' && (
-        <WaliKasus tab={kasusTab} setTab={setKasusTab} kasus={kasus} siswa={siswa} kelas={kelas} me={me} user={user}
+        <WaliKasus tab={kasusTab} setTab={setKasusTab} kasus={kasus} siswa={siswaAktif} kelas={kelasAktif} me={me} user={user}
           reload={loadKasus} bulan={bulanRekap} setBulan={setBulanRekap} />
       )}
-      {halaman === 'mufrodat' && izin('mufrodat') && <SetoranMufrodat siswa={siswa} kelas={kelas} me={me} />}
-      {halaman === 'khulasoh' && izin('khulasoh') && <KehadiranAmalan siswa={siswa} kelas={kelas} me={me} />}
-      {halaman === 'siswa' && izin('siswa') && <SiswaView siswa={siswa} me={me} reload={reloadSiswa} />}
-      {halaman === 'kelas' && izin('kelas') && (
-        <KelasView kelas={kelas} siswa={siswa} me={me} reload={loadKelas} reloadSiswa={loadSiswa} reloadMe={loadMe} />
+      {halaman === 'mufrodat' && izin('mufrodat') && <SetoranMufrodat siswa={siswaAktif} kelas={kelasAktif} me={me} />}
+      {halaman === 'khulasoh' && izin('khulasoh') && <KehadiranAmalan siswa={siswaAktif} kelas={kelasAktif} me={me} />}
+      {halaman === 'siswa' && izin('siswa') && (
+        <DataSiswa siswa={siswaAktif} siswaSemua={siswa} kelas={kelasAktif} kelasSemua={kelas} me={me}
+          reloadSiswa={reloadSiswa} reloadKelas={loadKelas} reloadMe={loadMe} tahun={tahun} reloadTahun={loadTahun} />
       )}
       {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} />}
 
