@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { IkonPalet, IkonMatahari, IkonBulan } from './Ikon'
 
 const MODE = [['light', 'Terang'], ['dark', 'Gelap'], ['auto', 'Otomatis']]
 const WARNA = [
@@ -52,9 +53,14 @@ export default function Tema() {
 
   return (
     <div className="tema" ref={kotak}>
-      <button className="btn ghost" type="button" aria-expanded={buka} aria-haspopup="dialog" onClick={() => setBuka((v) => !v)}>
-        {gelap ? '🌙' : '☀️'} Tampilan
-      </button>
+      <div className="tema-ikon">
+        <button className="circ" type="button" aria-label="Pengaturan warna dan mode" aria-expanded={buka} aria-haspopup="dialog" onClick={() => setBuka((v) => !v)}>
+          <IkonPalet />
+        </button>
+        <button className="circ" type="button" aria-label={gelap ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'} onClick={() => setMode(gelap ? 'light' : 'dark')}>
+          {gelap ? <IkonMatahari /> : <IkonBulan />}
+        </button>
+      </div>
       {buka && (
         <div className="tema-panel sheet" role="dialog" aria-label="Pengaturan tampilan">
           <label>Mode</label>
