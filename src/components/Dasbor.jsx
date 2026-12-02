@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb } from '../supabase'
 import { fmt, bulanIni, geserBulan, labelBulan, rentangBulan } from '../lib/util'
 
-export default function Dasbor({ kasus, siswa, kelas, me, buka, izin, setBulanRekap }) {
+export default function Dasbor({ kasus, siswa, kelas, me, buka, izin, setBulanRekap, tahunAktif }) {
   const bln = bulanIni()
   const [r, setR] = useState(null)
   const [err, setErr] = useState('')
@@ -31,7 +31,7 @@ export default function Dasbor({ kasus, siswa, kelas, me, buka, izin, setBulanRe
 
   return (
     <>
-      <p style={{ marginTop: 0 }}>Selamat datang, <b>{me.nama || 'Bapak/Ibu guru'}</b>. Ringkasan bulan {labelBulan(bln)}:</p>
+      <p style={{ marginTop: 0 }}>Selamat datang, <b>{me.nama || 'Bapak/Ibu guru'}</b>. Ringkasan bulan {labelBulan(bln)}{tahunAktif ? ` · Tahun pelajaran ${tahunAktif}` : ''}:</p>
 
       {pengingat && (
         <div className="acct" role="status" style={{ marginBottom: 20 }}>
