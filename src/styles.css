@@ -285,3 +285,30 @@ td .btn.ghost{padding:4px 12px;font-size:12px}
   .row{gap:10px}
 }
 @media (max-width:640px){.tabel-setor .nm{font-size:13px}.tabel-setor td{padding:8px 4px}}
+
+/* Tombol kehadiran 2x2 pada tabel ringkas */
+.pill-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:132px}
+.pill-grid .pill{text-align:center;padding:6px 8px;font-size:12px}
+
+/* ===== Sub-tab geser, tabel aksi, badge, dialog ===== */
+.circ{display:inline-flex;align-items:center;justify-content:center}
+.circ.kecil{width:36px;height:36px;font-size:15px;flex:none}
+.tema-ikon{display:flex;gap:12px}
+.subbar{display:flex;gap:6px;overflow-x:auto;padding:8px;border-radius:999px;box-shadow:var(--inset);margin:0 0 22px;scrollbar-width:none}
+.subbar::-webkit-scrollbar{display:none}
+.subbtn{flex:none;font:inherit;font-weight:700;border:0;background:transparent;color:var(--muted);padding:11px 18px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.subbtn[aria-selected=true]{background:linear-gradient(145deg,var(--g1),var(--g2));color:#fff;box-shadow:var(--raise-s)}
+.ringkas-baris{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0 14px}
+.tabel-kelas{margin-top:6px;padding:2px 12px 8px}
+.tabel-kelas table{min-width:520px}
+.tabel-kelas th{padding:12px 8px;white-space:nowrap}
+.tabel-kelas td{padding:10px 8px;vertical-align:middle}
+.aksi-ikon{display:flex;gap:8px;align-items:center}
+.badge{display:inline-block;padding:4px 14px;border-radius:999px;font-size:12.5px;font-weight:700;background:var(--bg);box-shadow:var(--inset);white-space:nowrap}
+.badge.on{color:var(--ok)}.badge.off{color:var(--muted)}
+.modal-latar{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.modal{width:min(560px,100%);max-height:92vh;overflow-y:auto;margin:0}
+.modal-kepala{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.modal-kepala h2{margin:0}
+@media (min-width:640px){.modal-latar{align-items:center}}
+@media print{.modal-latar,.subbar,.tema-ikon{display:none!important}}
