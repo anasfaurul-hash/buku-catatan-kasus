@@ -1,18 +1,19 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { sb } from '../supabase'
 import { bolehKelola, normKelas, urutKelas, pesanDb } from '../lib/util'
 import { bacaFile } from '../lib/excel'
 import { simpanSiswa, gantiSiswa } from '../lib/siswaDb'
 import { cetakDokumen } from '../lib/cetak'
 
-export default function SiswaView({ siswa, me, reload }) {
+export default function SiswaView({ siswa, me, reload, kelasAwal = '' }) {
   const boleh = bolehKelola(me)
   const [pending, setPending] = useState(null)
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
   const [ganti, setGanti] = useState(false)
   const [q, setQ] = useState('')
-  const [kf, setKf] = useState('')
+  const [kf, setKf] = useState(kelasAwal)
+  useEffect(() => { setKf(kelasAwal) }, [kelasAwal])
   const [n, setN] = useState({ nama: '', nis: '', kelas: '', jk: '' })
   const [err, setErr] = useState('')
   const fileRef = useRef(null)
