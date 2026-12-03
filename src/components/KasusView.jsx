@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
 import { sb } from '../supabase'
 import { cetakDokumen } from '../lib/cetak'
-import { JENIS, fmt, today, normKelas } from '../lib/util'
+import { JENIS, fmt, today, normKelas, jenisUtama, jenisLainnya } from '../lib/util'
 
 const TINGKAT = ['Ringan', 'Sedang', 'Berat']
-const kosong = () => ({ tgl: today(), kelas: '', nama: '', jenis: JENIS[0], lv: 'Ringan', deskripsi: '', tindak_lanjut: '' })
+const kosong = () => ({ tgl: today(), kelas: '', nama: '', jenis: JENIS[0], jenisLain: '', lv: 'Ringan', deskripsi: '', tindak_lanjut: '' })
 
 export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
   const [f, setF] = useState(kosong)
@@ -28,7 +28,7 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
 
   function mulaiUbah(k) {
     setF({
-      tgl: k.tgl, kelas: k.kelas || '', nama: k.nama, jenis: k.jenis, lv: k.lv,
+      tgl: k.tgl, kelas: k.kelas || '', nama: k.nama, jenis: jenisUtama(k.jenis), jenisLain: jenisLainnya(k.jenis), lv: k.lv,
       deskripsi: k.deskripsi || '', tindak_lanjut: k.tindak_lanjut || '',
     })
     setEditId(k.id); setErr('')
@@ -41,9 +41,11 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
 
   async function simpan() {
     if (!f.nama.trim()) { setErr('Nama siswa wajib diisi.'); return }
+    if (f.jenis === 'Lainnya' && !f.jenisLain.trim()) { setErr('Isi jenis pelanggaran untuk kategori Lainnya.'); return }
     setBusy(true); setErr('')
     const isi = {
-      tgl: f.tgl || today(), kelas: normKelas(f.kelas), nama: f.nama.trim(), jenis: f.jenis, lv: f.lv,
+      tgl: f.tgl || today(), kelas: normKelas(f.kelas), nama: f.nama.trim(),
+      jenis: f.jenis === 'Lainnya' ? `Lainnya: ${f.jenisLain.trim()}` : f.jenis, lv: f.lv,
       deskripsi: f.deskripsi.trim(), tindak_lanjut: f.tindak_lanjut.trim(),
     }
     if (editId) {
@@ -94,7 +96,15 @@ export default function KasusView({ kasus, siswa, kelas, me, user, reload }) {
         <input id="fNama" list="dlNama" placeholder="Nama lengkap" autoComplete="off" value={f.nama} onChange={set('nama')} />
         <datalist id="dlNama">{namaList.map((n, i) => <option key={n + i} value={n} />)}</datalist>
         <label htmlFor="fJenis">Jenis kasus</label>
-        <select id="fJenis" value={f.jenis} onChange={set('jenis')}>{JENIS.map((j) => <option key={j}>{j}</option>)}</select>
+        <select id="fJenis" value={f.jenis} onChange={set('jenis')}>
+          {(JENIS.includes(f.jenis) ? JENIS : [f.jenis, ...JENIS]).map((j) => <option key={j}>{j}</option>)}
+        </select>
+        {f.jenis === 'Lainnya' && (
+          <>
+            <label htmlFor="fJenisLain">Jenis pelanggaran (wajib diisi)</label>
+            <input id="fJenisLain" required placeholder="Tuliskan jenis pelanggaran" autoFocus value={f.jenisLain} onChange={set('jenisLain')} />
+          </>
+        )}
         <label>Tingkat</label>
         <div className="seg" role="radiogroup">
           {TINGKAT.map((t) => (
