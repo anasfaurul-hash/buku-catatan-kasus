@@ -312,3 +312,11 @@ td .btn.ghost{padding:4px 12px;font-size:12px}
 .modal-kepala h2{margin:0}
 @media (min-width:640px){.modal-latar{align-items:center}}
 @media print{.modal-latar,.subbar,.tema-ikon{display:none!important}}
+
+/* Tabel siswa per kelas: lebih rapat agar tombol aksi tidak terpotong */
+a{color:var(--accent)}
+.kls .tw{padding:2px 8px 6px}
+.kls table{font-size:13px}
+.kls td,.kls th{padding:8px 4px}
+.kls .aksi-ikon{gap:6px}
+.kls .circ.kecil{width:32px;height:32px}
