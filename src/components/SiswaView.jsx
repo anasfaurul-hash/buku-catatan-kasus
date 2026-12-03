@@ -4,8 +4,10 @@ import { bolehKelola, normKelas, urutKelas, pesanDb } from '../lib/util'
 import { bacaFile } from '../lib/excel'
 import { simpanSiswa, gantiSiswa } from '../lib/siswaDb'
 import { cetakDokumen } from '../lib/cetak'
+import Modal from './Modal'
+import { IkonPensil, IkonPanah, IkonSampah } from './Ikon'
 
-export default function SiswaView({ siswa, me, reload, kelasAwal = '' }) {
+export default function SiswaView({ siswa, me, reload, kelasAwal = '', kelasList = [] }) {
   const boleh = bolehKelola(me)
   const [pending, setPending] = useState(null)
   const [info, setInfo] = useState('')
@@ -16,6 +18,11 @@ export default function SiswaView({ siswa, me, reload, kelasAwal = '' }) {
   useEffect(() => { setKf(kelasAwal) }, [kelasAwal])
   const [n, setN] = useState({ nama: '', nis: '', kelas: '', jk: '' })
   const [err, setErr] = useState('')
+  const admin = me.peran === 'admin'
+  const [edit, setEdit] = useState(null)
+  const [pindah, setPindah] = useState(null)
+  const [pesan, setPesan] = useState('')
+  const [simpanBusy, setSimpanBusy] = useState(false)
   const fileRef = useRef(null)
 
   const kelas = useMemo(() => [...new Set(siswa.map((s) => s.kelas))].sort(urutKelas), [siswa])
@@ -59,6 +66,30 @@ export default function SiswaView({ siswa, me, reload, kelasAwal = '' }) {
       setErr(''); setN((p) => ({ ...p, nama: '', nis: '' }))
       await reload()
     } catch (ex) { setErr('Gagal menambah: ' + ex.message) }
+  }
+
+  const pilihanKelas = (saatIni) => [...new Set([...kelasList, saatIni].filter(Boolean))].sort(urutKelas)
+
+  async function simpanEdit() {
+    const f = edit
+    if (!f.nama.trim()) { setEdit({ ...f, err: 'Nama wajib diisi.' }); return }
+    setSimpanBusy(true)
+    const { error } = await sb.from('siswa').update({ nama: f.nama.trim(), nis: f.nis.trim() || null, jk: f.jk || null, kelas: f.kelas }).eq('id', f.id)
+    setSimpanBusy(false)
+    if (error) { setEdit({ ...f, err: error.code === '23505' ? 'NIS sudah dipakai siswa lain.' : 'Gagal menyimpan: ' + pesanDb(error) }); return }
+    setEdit(null); setPesan(`Data ${f.nama.trim()} disimpan.`)
+    await reload()
+  }
+
+  async function simpanPindah() {
+    const f = pindah
+    if (!f.target) { setPindah({ ...f, err: 'Pilih kelas tujuan.' }); return }
+    setSimpanBusy(true)
+    const { error } = await sb.from('siswa').update({ kelas: f.target }).eq('id', f.id)
+    setSimpanBusy(false)
+    if (error) { setPindah({ ...f, err: 'Gagal memindahkan: ' + pesanDb(error) }); return }
+    setPindah(null); setPesan(`${f.nama} dipindahkan dari kelas ${f.dari} ke kelas ${f.target}.`)
+    await reload()
   }
 
   async function hapus(id) {
@@ -129,6 +160,7 @@ export default function SiswaView({ siswa, me, reload, kelasAwal = '' }) {
             {kelas.map((k) => <option key={k}>{k}</option>)}
           </select>
         </div>
+        {pesan && <div role="status" className="hint">{pesan}</div>}
         <div className="hint">{siswa.length} siswa · {kelas.length} kelas</div>
         {!grup.length && (
           <div className="empty">
@@ -145,12 +177,22 @@ export default function SiswaView({ siswa, me, reload, kelasAwal = '' }) {
             </div>
             <div className="tw">
               <table>
-                <thead><tr><th>No</th><th>NIS</th><th>Nama</th><th>JK</th>{boleh && <th />}</tr></thead>
+                <thead><tr><th>No</th><th>NIS</th><th>Nama</th><th>JK</th>{admin && <th>Aksi</th>}</tr></thead>
                 <tbody>
                   {arr.map((s, i) => (
                     <tr key={s.id}>
                       <td>{i + 1}</td><td>{s.nis || '-'}</td><td>{s.nama}</td><td>{s.jk || '-'}</td>
-                      {boleh && <td><button className="btn ghost" type="button" onClick={() => hapus(s.id)}>Hapus</button></td>}
+                      {admin && (
+                        <td>
+                          <div className="aksi-ikon">
+                            <button className="circ kecil" type="button" title="Edit" aria-label={`Edit ${s.nama}`}
+                              onClick={() => setEdit({ id: s.id, nama: s.nama, nis: s.nis || '', jk: s.jk || '', kelas: s.kelas, err: '' })}><IkonPensil /></button>
+                            <button className="circ kecil" type="button" title="Pindah kelas" aria-label={`Pindah kelas ${s.nama}`}
+                              onClick={() => setPindah({ id: s.id, nama: s.nama, dari: s.kelas, target: '', err: '' })}><IkonPanah /></button>
+                            <button className="circ kecil" type="button" title="Hapus" aria-label={`Hapus ${s.nama}`} onClick={() => hapus(s.id)}><IkonSampah /></button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -159,6 +201,42 @@ export default function SiswaView({ siswa, me, reload, kelasAwal = '' }) {
           </details>
         ))}
       </section>
+
+      {edit && (
+        <Modal judul={`Edit siswa`} onTutup={() => setEdit(null)}>
+          <label htmlFor="esNama">Nama</label>
+          <input id="esNama" value={edit.nama} onChange={(e) => setEdit({ ...edit, nama: e.target.value })} />
+          <div className="row">
+            <div><label htmlFor="esNis">NIS</label><input id="esNis" inputMode="numeric" value={edit.nis} onChange={(e) => setEdit({ ...edit, nis: e.target.value })} /></div>
+            <div>
+              <label htmlFor="esJk">Jenis kelamin</label>
+              <select id="esJk" value={edit.jk} onChange={(e) => setEdit({ ...edit, jk: e.target.value })}>
+                <option value="">-</option><option value="L">Laki-laki</option><option value="P">Perempuan</option>
+              </select>
+            </div>
+          </div>
+          <label htmlFor="esKelas">Kelas</label>
+          <select id="esKelas" value={edit.kelas} onChange={(e) => setEdit({ ...edit, kelas: e.target.value })}>
+            {pilihanKelas(edit.kelas).map((k) => <option key={k}>{k}</option>)}
+          </select>
+          {edit.err && <div role="alert" style={{ color: 'var(--bad)', fontSize: 13, marginTop: 10 }}>{edit.err}</div>}
+          <button className="btn" type="button" disabled={simpanBusy} onClick={simpanEdit}>Simpan</button>
+        </Modal>
+      )}
+
+      {pindah && (
+        <Modal judul="Pindah kelas" onTutup={() => setPindah(null)}>
+          <p style={{ margin: '4px 0 0' }}><b>{pindah.nama}</b></p>
+          <p className="hint">Kelas saat ini: {pindah.dari}</p>
+          <label htmlFor="pkTujuan">Pindah ke kelas</label>
+          <select id="pkTujuan" value={pindah.target} onChange={(e) => setPindah({ ...pindah, target: e.target.value, err: '' })}>
+            <option value="">Pilih…</option>
+            {pilihanKelas('').filter((k) => k !== pindah.dari).map((k) => <option key={k}>{k}</option>)}
+          </select>
+          {pindah.err && <div role="alert" style={{ color: 'var(--bad)', fontSize: 13, marginTop: 10 }}>{pindah.err}</div>}
+          <button className="btn" type="button" disabled={simpanBusy} onClick={simpanPindah}>Pindahkan</button>
+        </Modal>
+      )}
     </>
   )
 }

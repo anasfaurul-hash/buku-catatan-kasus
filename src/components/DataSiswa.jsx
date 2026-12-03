@@ -17,7 +17,7 @@ export default function DataSiswa({ siswa, siswaSemua, kelas, kelasSemua, me, re
           <button key={id} className="subbtn" role="tab" type="button" aria-selected={sub === id} onClick={() => setSub(id)}>{l}</button>
         ))}
       </div>
-      {sub === 'siswa' && <SiswaView siswa={siswa} me={me} reload={reloadSiswa} kelasAwal={kf} />}
+      {sub === 'siswa' && <SiswaView siswa={siswa} me={me} reload={reloadSiswa} kelasAwal={kf} kelasList={kelas.map((k) => k.nama)} />}
       {sub === 'kelas' && (
         <KelasView kelas={kelasSemua} siswa={siswa} me={me} reload={reloadKelas} reloadSiswa={reloadSiswa} reloadMe={reloadMe}
           onKelola={(k) => { setKf(k); setSub('siswa') }} />
