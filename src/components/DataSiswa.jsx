@@ -26,4 +26,4 @@ export default function DataSiswa({ siswa, siswaSemua, kelas, kelasSemua, me, re
       {sub === 'induk' && <BukuInduk siswa={siswaSemua} kelas={kelasSemua} me={me} reload={reloadSiswa} />}
     </>
   )
-}
+}{sub === 'siswa' && <SiswaView siswa={siswa} me={me} reload={reloadSiswa} kelasAwal={kf} daftarKelas={kelas} />}
