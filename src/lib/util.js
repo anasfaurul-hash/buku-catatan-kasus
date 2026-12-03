@@ -1,9 +1,13 @@
 export const LABEL = { guru: 'Guru', wali_kelas: 'Wali kelas', bk: 'Guru BK', admin: 'Admin' }
 
 export const JENIS = [
-  'Terlambat', 'Tidak mengerjakan tugas', 'Mengganggu pembelajaran', 'Perkelahian / konflik',
-  'Tidak hadir tanpa keterangan', 'Pelanggaran seragam', 'Kesehatan', 'Prestasi / hal positif', 'Lainnya',
+  'Bobol/keluar tanpa ijin', 'Pacaran/Hubungan lawan jenis', 'Merokok', 'Perkelahian/konflik/bully',
+  'Tidak berbahasa', 'Pelanggaran seragam dan atribut', 'Tidak hadir tanpa keterangan', 'Lainnya',
 ]
+
+/** Jenis "Lainnya" disimpan sebagai "Lainnya: <uraian>". Fungsi ini mengembalikan kategori induknya. */
+export const jenisUtama = (j) => (j && j.startsWith('Lainnya') ? 'Lainnya' : j)
+export const jenisLainnya = (j) => (j && j.startsWith('Lainnya:') ? j.slice(8).trim() : '')
 
 export const today = () => {
   const d = new Date()
