@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { fmt, urutKelas, bulanIni, geserBulan, labelBulan } from '../lib/util'
+import { fmt, urutKelas, bulanIni, geserBulan, labelBulan, jenisUtama } from '../lib/util'
 import { Kop, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
 
@@ -41,7 +41,7 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
     daftar.forEach((k) => { const key = fn(k); m.set(key, (m.get(key) || 0) + 1) })
     return [...m.entries()].sort((a, b) => b[1] - a[1])
   }
-  const perJenis = hitung((k) => k.jenis)
+  const perJenis = hitung((k) => jenisUtama(k.jenis))
   const perKelas = hitung((k) => k.kelas || '(tanpa kelas)')
   const perSiswa = hitung((k) => `${k.nama}${k.kelas ? ` (${k.kelas})` : ''}`).slice(0, 5)
   const perLv = TINGKAT.map(([t, c]) => [t, daftar.filter((k) => k.lv === t).length, c])
