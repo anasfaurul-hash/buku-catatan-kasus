@@ -320,3 +320,28 @@ a{color:var(--accent)}
 .kls td,.kls th{padding:8px 4px}
 .kls .aksi-ikon{gap:6px}
 .kls .circ.kecil{width:32px;height:32px}
+
+/* ===== Cetak: garis tabel jelas di semua laporan ===== */
+@media print{
+  table:not(.dok-info){border-collapse:collapse;width:100%;border:1.5px solid #000}
+  table:not(.dok-info) th,table:not(.dok-info) td{border:1px solid #000;padding:5px 8px;color:#000;text-align:left}
+  table:not(.dok-info) th{background:#e6e6e6;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .tw{border:0;padding:0;overflow:visible}
+  .tw table{min-width:0}
+  .tag,.badge{background:none;color:#000;border:0;padding:0}
+}
+
+/* ===== Garis tabel jelas pada layar pratinjau dan semua hasil cetak ===== */
+.dokumen table{border:1.5pt solid #000}
+.dokumen .dok-tbl th,.dokumen .dok-tbl td,.dokumen .dok-info td{border:1pt solid #000;color:#000}
+.dokumen .dok-info td{padding:5px 8px;vertical-align:top}
+.dokumen .dok-info td:first-child{width:32%;font-weight:700;background:#f2f2f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.dokumen .dok-info td:nth-child(2){width:auto;font-weight:400;background:none}
+@media print{
+  .tw{border:0!important;padding:0!important;overflow:visible!important}
+  table{border-collapse:collapse!important;width:100%;border:1.5pt solid #000!important}
+  table th,table td{border:1pt solid #000!important;padding:5px 8px!important;color:#000!important;font-size:10.5pt;vertical-align:top}
+  table th{background:#e6e6e6!important;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  table tr{break-inside:avoid}
+  thead{display:table-header-group}
+}
