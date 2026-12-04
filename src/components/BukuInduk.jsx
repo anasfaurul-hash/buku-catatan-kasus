@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { sb } from '../supabase'
-import { urutKelas, pesanDb } from '../lib/util'
+import { urutKelas, pesanDb, tingkatDari } from '../lib/util'
+import { bacaFileInduk } from '../lib/excel'
+import { unduhXlsx } from '../lib/xlsxOut'
+import { HEAD_INDUK, LEBAR_INDUK, barisInduk, cocokkan, gabung } from '../lib/induk'
 import { cetakDokumen } from '../lib/cetak'
 import Modal from './Modal'
 import { IkonMata, IkonCetak } from './Ikon'
@@ -18,6 +21,11 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
   const [batas, setBatas] = useState(50)
   const [form, setForm] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [imp, setImp] = useState(null)
+  const [info, setInfo] = useState('')
+  const [tambahBaru, setTambahBaru] = useState(false)
+  const [impBusy, setImpBusy] = useState(false)
+  const fileRef = useRef(null)
 
   useEffect(() => { setBatas(50) }, [q, kf, st])
 
@@ -52,6 +60,61 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
     await reload()
   }
 
+  const ekspor = () => unduhXlsx(`buku-induk${kf ? '-' + kf : ''}${st ? '-' + st : ''}.xlsx`, [
+    { judul: 'Buku Induk', baris: [HEAD_INDUK, ...daftar.map(barisInduk)], lebar: LEBAR_INDUK },
+  ])
+  const templat = () => unduhXlsx('template-buku-induk.xlsx', [{
+    judul: 'Buku Induk',
+    baris: [HEAD_INDUK, ['', '', 'Contoh Siswa (hapus baris ini)', 'L', '8B', 'Aktif', 'Jember', '15/01/2012', 'Jl. Contoh No. 1', 'Nama Ayah', 'Nama Ibu', '', '081234567890', '13/07/2025']],
+    lebar: LEBAR_INDUK,
+  }])
+
+  async function pilihFile(e) {
+    const file = e.target.files[0]
+    setImp(null)
+    if (!file) { setInfo(''); return }
+    setInfo('Membaca file…')
+    try {
+      const p = await bacaFileInduk(file)
+      const c = cocokkan(p.rows, siswa)
+      setImp({ ...c, skip: p.skip })
+      const catatan = [
+        p.skip ? `${p.skip} baris dilewati` : '',
+        p.tglSalah ? `${p.tglSalah} tanggal tidak terbaca (gunakan format DD/MM/YYYY)` : '',
+        p.statusSalah ? `${p.statusSalah} status tidak dikenal (pakai Aktif, Mutasi, Lulus, atau Keluar)` : '',
+      ].filter(Boolean)
+      setInfo(`Ditemukan ${p.rows.length} baris: ${c.cocok.length} cocok dengan siswa yang ada, ${c.baru.length} belum ada di Data siswa, ${c.tdk} tidak dikenali.` + (catatan.length ? ` Catatan: ${catatan.join('; ')}.` : ''))
+    } catch (ex) { setInfo('Gagal membaca file: ' + ex.message) }
+  }
+
+  async function simpanImpor() {
+    setImpBusy(true)
+    try {
+      const rows = imp.cocok.map(({ s, r }) => ({ id: s.id, nis: s.nis ?? null, nama: s.nama, kelas: s.kelas, ...gabung(s, r) }))
+      for (let i = 0; i < rows.length; i += 200) {
+        const { error } = await sb.from('siswa').upsert(rows.slice(i, i + 200), { onConflict: 'id' })
+        if (error) throw new Error(pesanDb(error))
+      }
+      let ditambah = 0
+      if (tambahBaru && imp.baru.length) {
+        const namaKelas = [...new Set(imp.baru.map((r) => r.kelas))]
+        const k = await sb.from('kelas').upsert(namaKelas.map((nama) => ({ nama, tingkat: tingkatDari(nama) })), { onConflict: 'nama', ignoreDuplicates: true })
+        if (k.error) throw new Error(pesanDb(k.error))
+        const baru = imp.baru.map((r) => ({ nis: r.nis || null, nama: r.nama, kelas: r.kelas, ...gabung({}, r) }))
+        for (let i = 0; i < baru.length; i += 200) {
+          const { error } = await sb.from('siswa').insert(baru.slice(i, i + 200))
+          if (error) throw new Error(pesanDb(error))
+        }
+        ditambah = baru.length
+      }
+      setInfo(`Tersimpan: ${rows.length} siswa diperbarui${ditambah ? `, ${ditambah} siswa baru ditambahkan` : ''}.`)
+      setImp(null)
+      if (fileRef.current) fileRef.current.value = ''
+      await reload()
+    } catch (ex) { setInfo('Gagal menyimpan: ' + ex.message) }
+    setImpBusy(false)
+  }
+
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const ro = !admin
 
@@ -60,6 +123,35 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
       <section className="sheet">
         <h2>Buku induk</h2>
         <p className="hint">Data lengkap siswa. {admin ? 'Klik ikon mata untuk melihat atau mengubah, ikon printer untuk mencetak.' : 'Hanya Admin yang dapat mengubah data.'}</p>
+        <div className="acts noprint" style={{ flexWrap: 'wrap', marginBottom: 14 }}>
+          <button className="btn ghost" type="button" disabled={!daftar.length} onClick={ekspor}>Ekspor Excel ({daftar.length})</button>
+          <button className="btn ghost" type="button" onClick={templat}>Unduh template</button>
+        </div>
+        {admin && (
+          <details style={{ marginBottom: 16 }}>
+            <summary>Impor dari Excel</summary>
+            <p className="hint" style={{ marginTop: 10 }}>
+              Isi file memakai judul kolom seperti template (NIS, NISN, Nama, JK, Kelas, Status, Tempat Lahir, Tanggal Lahir, dst.).
+              Siswa dicocokkan lewat NIS, atau nama dan kelas. Sel yang kosong tidak menghapus data yang sudah ada.
+              Tanggal ditulis DD/MM/YYYY. Tips: pakai <b>Ekspor Excel</b> lalu lengkapi dan impor kembali.
+            </p>
+            <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" aria-label="Pilih file Excel buku induk" onChange={pilihFile} />
+            <div role="status" className="hint" style={{ marginTop: 12 }}>{info}</div>
+            {imp && (
+              <>
+                {imp.baru.length > 0 && (
+                  <label>
+                    <input type="checkbox" checked={tambahBaru} onChange={(e) => setTambahBaru(e.target.checked)} />
+                    Tambahkan {imp.baru.length} siswa yang belum ada (kelas dibuat otomatis bila belum ada)
+                  </label>
+                )}
+                <button className="btn" type="button" disabled={impBusy || (!imp.cocok.length && !(tambahBaru && imp.baru.length))} onClick={simpanImpor}>
+                  Simpan {imp.cocok.length + (tambahBaru ? imp.baru.length : 0)} data
+                </button>
+              </>
+            )}
+          </details>
+        )}
         <div className="bar">
           <input type="search" placeholder="Cari nama, NIS, atau NISN" aria-label="Cari siswa" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
