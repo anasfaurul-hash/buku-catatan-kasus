@@ -17,7 +17,7 @@ export function IsiDokumen({ dok }) {
         <h3 className="dok-judul">LEMBAR CATATAN KASUS SISWA</h3>
         <table className="dok-info">
           <tbody>
-            {baris.map(([a, b]) => <tr key={a}><td>{a}</td><td>:</td><td style={{ whiteSpace: 'pre-wrap' }}>{b}</td></tr>)}
+            {baris.map(([a, b]) => <tr key={a}><td>{a}</td><td style={{ whiteSpace: 'pre-wrap' }}>{b}</td></tr>)}
           </tbody>
         </table>
         <TandaTangan kolom={[
@@ -43,7 +43,7 @@ export function IsiDokumen({ dok }) {
         <h3 className="dok-judul">BUKU INDUK SISWA</h3>
         <table className="dok-info">
           <tbody>
-            {baris.map(([a, b]) => <tr key={a}><td>{a}</td><td>:</td><td style={{ whiteSpace: 'pre-wrap' }}>{b}</td></tr>)}
+            {baris.map(([a, b]) => <tr key={a}><td>{a}</td><td style={{ whiteSpace: 'pre-wrap' }}>{b}</td></tr>)}
           </tbody>
         </table>
         <TandaTangan kolom={[{ jabatan: 'Wali Kelas' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
