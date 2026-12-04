@@ -6,5 +6,5 @@ export const SEKOLAH = {
   telepon: '0331-4430806',
   email: 'mts.alqodiri1jbr@gmail.com',
   kota: 'Jember',
-  kepala: '', // isi nama Kepala Madrasah (beserta gelar) agar tercetak di kolom tanda tangan
+  kepala: 'Hj. Ilmi Mufidah, S.Pd.I', // isi nama Kepala Madrasah (beserta gelar) agar tercetak di kolom tanda tangan
 }
