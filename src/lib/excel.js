@@ -91,3 +91,43 @@ export async function bacaFileGuru(file) {
     throw new Error('kolom Email tidak ditemukan. Baris pertama harus berisi judul kolom: Nama, Email, NIP, No HP, Mapel, Peran, Kelas Wali.')
   return { rows: [...map.values()], skip }
 }
+
+/** Membaca sheet pertama berisi data Buku induk. Mengembalikan baris yang sudah dinormalisasi. */
+export async function bacaFileInduk(file) {
+  const XLSX = await import('xlsx')
+  const { KOLOM_INDUK, STATUS_SISWA, isoTgl } = await import('./induk.js')
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true })
+  const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: true })
+  const rows = []
+  let skip = 0
+  let tglSalah = 0
+  let statusSalah = 0
+  let adaKunci = false
+  const t = (v) => String(v ?? '').trim()
+
+  for (const o of json) {
+    const m = {}
+    for (const k of Object.keys(o)) {
+      const n = nk(k)
+      for (const f of Object.keys(KOLOM_INDUK)) if (m[f] === undefined && KOLOM_INDUK[f].includes(n)) m[f] = o[k]
+    }
+    if (m.nis !== undefined || m.nama !== undefined) adaKunci = true
+    const r = {
+      nis: t(m.nis), nisn: t(m.nisn), nama: t(m.nama), jk: normJk(m.jk), kelas: normKelas(m.kelas),
+      tempat_lahir: t(m.tempat_lahir), alamat: t(m.alamat), nama_ayah: t(m.nama_ayah), nama_ibu: t(m.nama_ibu),
+      nama_wali: t(m.nama_wali), no_hp_ortu: t(m.no_hp_ortu),
+      tgl_lahir: isoTgl(m.tgl_lahir, XLSX.SSF.parse_date_code), tgl_masuk: isoTgl(m.tgl_masuk, XLSX.SSF.parse_date_code),
+    }
+    const st = t(m.status).toLowerCase()
+    r.status = STATUS_SISWA.find((x) => x.toLowerCase() === st) || ''
+    if (st && !r.status) statusSalah++
+    if (t(m.tgl_lahir) && !r.tgl_lahir) tglSalah++
+    if (t(m.tgl_masuk) && !r.tgl_masuk) tglSalah++
+    if (!r.nis && !r.nama) { if (Object.values(r).some(Boolean)) skip++; continue }
+    if (/^contoh/i.test(r.nama)) { skip++; continue }
+    rows.push(r)
+  }
+  if (!json.length || !adaKunci)
+    throw new Error('kolom NIS atau Nama tidak ditemukan. Baris pertama harus berisi judul kolom seperti pada template.')
+  return { rows, skip, tglSalah, statusSalah }
+}
