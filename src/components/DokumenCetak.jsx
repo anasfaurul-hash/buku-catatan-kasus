@@ -1,10 +1,29 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { sb } from '../supabase'
 import { Kop, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
 import { LABEL, fmt, fmtPendek } from '../lib/util'
 
+/**
+ * Pengesah lembar kasus mengikuti tingkat pelanggaran:
+ *  - Ringan          : Wali Kelas dan Guru BK
+ *  - Sedang / Berat  : Wali Kelas, Guru BK, Sekpim, dan Kepala Madrasah
+ */
+export function kolomPengesah(tingkat, p = {}) {
+  const dasar = [
+    { jabatan: 'Wali Kelas', nama: p.wali || '' },
+    { jabatan: 'Guru BK', nama: p.bk || SEKOLAH.bk || '' },
+  ]
+  if (tingkat === 'Ringan') return dasar
+  return [
+    ...dasar,
+    { jabatan: 'Sekpim', nama: p.sekpim || SEKOLAH.sekpim || '' },
+    { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala },
+  ]
+}
+
 /** Isi dokumen (tanpa logika cetak) agar mudah diuji. */
-export function IsiDokumen({ dok }) {
+export function IsiDokumen({ dok, pengesah = {} }) {
   if (dok.tipe === 'kasus') {
     const { k, oleh } = dok
     const baris = [
@@ -20,10 +39,7 @@ export function IsiDokumen({ dok }) {
             {baris.map(([a, b]) => <tr key={a}><td>{a}</td><td style={{ whiteSpace: 'pre-wrap' }}>{b}</td></tr>)}
           </tbody>
         </table>
-        <TandaTangan kolom={[
-          { jabatan: 'Guru Pencatat', nama: oleh }, { jabatan: 'Wali Kelas' }, { jabatan: 'Guru BK' },
-          { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala },
-        ]} />
+        <TandaTangan kolom={kolomPengesah(k.lv, pengesah)} />
       </>
     )
   }
@@ -91,7 +107,17 @@ export function IsiDokumen({ dok }) {
 
 /** Halaman pratinjau dokumen. Selama tampil, aplikasi disembunyikan sehingga yang tercetak hanya dokumen. */
 export default function DokumenCetak({ dok, onTutup }) {
+  const [pengesah, setPengesah] = useState({})
   useEffect(() => { window.scrollTo(0, 0) }, [])
+  // Nama wali kelas, Guru BK, dan Sekpim diambil otomatis untuk kolom tanda tangan lembar kasus
+  useEffect(() => {
+    if (dok.tipe !== 'kasus') return undefined
+    let batal = false
+    sb.rpc('nama_pengesah', { p_kelas: dok.k.kelas || '' }).then(({ data, error }) => {
+      if (!batal && !error && data) setPengesah(data)
+    })
+    return () => { batal = true }
+  }, [dok])
   return (
     <div className="dok-halaman">
       <div className="dok-bar noprint">
@@ -100,7 +126,7 @@ export default function DokumenCetak({ dok, onTutup }) {
       </div>
       <div className="dokumen">
         <Kop />
-        <IsiDokumen dok={dok} />
+        <IsiDokumen dok={dok} pengesah={pengesah} />
       </div>
     </div>
   )
