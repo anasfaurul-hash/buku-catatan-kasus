@@ -1,5 +1,5 @@
 import { sb } from '../supabase'
-import { kunci, pesanDb, tingkatDari } from './util'
+import { pesanDb, tingkatDari } from './util'
 
 /** Mengambil seluruh siswa (Supabase membatasi 1000 baris per permintaan). */
 export async function muatSiswa() {
@@ -14,27 +14,60 @@ export async function muatSiswa() {
   return all
 }
 
-/** Simpan siswa: NIS yang sama diperbarui; tanpa NIS dicocokkan lewat nama + kelas. */
+const kunciNK = (r) => `${r.kelas}|${String(r.nama).trim().toLowerCase()}`
+
+/** Mencocokkan baris impor dengan siswa yang sudah ada: lewat NIS, atau nama + kelas. */
+function cocokkanSiswa(rows, existing) {
+  const perNis = new Map()
+  const perNK = new Map()
+  existing.forEach((s) => {
+    if (s.nis) perNis.set(String(s.nis).trim(), s)
+    perNK.set(kunciNK(s), s)
+  })
+  const timpa = []
+  const baru = []
+  const dipakai = new Set()
+  rows.forEach((r) => {
+    const s = (r.nis && perNis.get(String(r.nis).trim())) || perNK.get(kunciNK(r)) || null
+    if (s && !dipakai.has(s.id)) { dipakai.add(s.id); timpa.push({ s, r }) }
+    else if (!s) baru.push(r)
+  })
+  return { timpa, baru }
+}
+
+/** Untuk pratinjau: berapa baris yang akan menimpa data lama dan berapa yang baru. */
+export function hitungTimpa(rows, existing) {
+  const { timpa, baru } = cocokkanSiswa(rows, existing)
+  return { timpa: timpa.length, baru: baru.length }
+}
+
+/**
+ * Simpan siswa. Data yang sama (NIS yang sama, atau nama + kelas yang sama) OTOMATIS DITIMPA dengan isi file;
+ * yang belum ada ditambahkan. Kolom Buku induk (alamat, orang tua, dll.) tidak ikut terhapus.
+ */
 export async function simpanSiswa(rows, existing, bolehBuatKelas = false) {
-  const db = (r) => ({ nis: r.nis || null, nama: r.nama, kelas: r.kelas, jk: r.jk || null })
-  const ada = new Set(existing.map(kunci))
   if (bolehBuatKelas) {
     const names = [...new Set(rows.map((r) => r.kelas))]
     const { error } = await sb.from('kelas')
       .upsert(names.map((nama) => ({ nama, tingkat: tingkatDari(nama) })), { onConflict: 'nama', ignoreDuplicates: true })
     if (error) throw new Error(pesanDb(error))
   }
-  const a = rows.filter((r) => r.nis).map(db)
-  const b = rows.filter((r) => !r.nis && !ada.has(kunci(r))).map(db)
-  for (let i = 0; i < a.length; i += 500) {
-    const { error } = await sb.from('siswa').upsert(a.slice(i, i + 500), { onConflict: 'nis' })
+  const { timpa, baru } = cocokkanSiswa(rows, existing)
+
+  // Semua baris pembaruan memuat kolom yang sama agar tidak ada kolom yang terisi null secara tidak sengaja
+  const upd = timpa.map(({ s, r }) => ({
+    id: s.id, nis: r.nis || s.nis || null, nama: r.nama, kelas: r.kelas, jk: r.jk || s.jk || null,
+  }))
+  for (let i = 0; i < upd.length; i += 200) {
+    const { error } = await sb.from('siswa').upsert(upd.slice(i, i + 200), { onConflict: 'id' })
     if (error) throw new Error(pesanDb(error))
   }
-  for (let i = 0; i < b.length; i += 500) {
-    const { error } = await sb.from('siswa').insert(b.slice(i, i + 500))
+  const ins = baru.map((r) => ({ nis: r.nis || null, nama: r.nama, kelas: r.kelas, jk: r.jk || null }))
+  for (let i = 0; i < ins.length; i += 500) {
+    const { error } = await sb.from('siswa').insert(ins.slice(i, i + 500))
     if (error) throw new Error(pesanDb(error))
   }
-  return `${rows.length} siswa berhasil diproses.`
+  return `${ins.length} siswa baru ditambahkan, ${upd.length} data lama ditimpa.`
 }
 
 /** Ganti SELURUH data siswa dengan isi file (atomik, khusus admin). */
