@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { sb } from '../supabase'
 import { bolehKelola, normKelas, urutKelas, pesanDb } from '../lib/util'
 import { bacaFile } from '../lib/excel'
-import { simpanSiswa, gantiSiswa } from '../lib/siswaDb'
+import { simpanSiswa, gantiSiswa, hitungTimpa } from '../lib/siswaDb'
 import { cetakDokumen } from '../lib/cetak'
 import Modal from './Modal'
 import { IkonPensil, IkonPanah, IkonSampah } from './Ikon'
 
-export default function SiswaView({ siswa, me, reload, kelasAwal = '', kelasList = [] }) {
+export default function SiswaView({ siswa, siswaSemua = null, me, reload, kelasAwal = '', kelasList = [] }) {
+  const dasar = siswaSemua || siswa // pencocokan impor memakai semua siswa, termasuk yang tidak aktif
   const boleh = bolehKelola(me)
   const [pending, setPending] = useState(null)
   const [info, setInfo] = useState('')
@@ -37,9 +38,11 @@ export default function SiswaView({ siswa, me, reload, kelasAwal = '', kelasList
       const p = await bacaFile(file)
       if (!p.rows.length) { setInfo('Tidak ada baris yang valid. Nama dan Kelas wajib diisi.'); return }
       const jml = new Set(p.rows.map((r) => r.kelas)).size
+      const h = hitungTimpa(p.rows, dasar)
       setPending(p.rows)
       setInfo(`Ditemukan ${p.rows.length} siswa di ${jml} kelas` +
-        (p.skip ? ` (${p.skip} baris dilewati karena nama atau kelas kosong)` : '') + '.')
+        (p.skip ? ` (${p.skip} baris dilewati karena nama atau kelas kosong)` : '') +
+        `. ${h.timpa} data yang sama akan ditimpa, ${h.baru} siswa baru.`)
     } catch (ex) { setInfo('Gagal membaca file: ' + ex.message) }
   }
 
@@ -49,7 +52,7 @@ export default function SiswaView({ siswa, me, reload, kelasAwal = '', kelasList
       if (ganti) {
         if (!confirm(`Hapus semua ${siswa.length} siswa saat ini dan ganti dengan ${pending.length} siswa dari file?`)) { setBusy(false); return }
         setInfo(await gantiSiswa(pending))
-      } else setInfo(await simpanSiswa(pending, siswa, me.peran === 'admin'))
+      } else setInfo(await simpanSiswa(pending, dasar, me.peran === 'admin'))
       setGanti(false)
       setPending(null)
       if (fileRef.current) fileRef.current.value = ''
@@ -62,7 +65,7 @@ export default function SiswaView({ siswa, me, reload, kelasAwal = '', kelasList
     const r = { nis: n.nis.trim(), nama: n.nama.trim(), kelas: normKelas(n.kelas), jk: n.jk }
     if (!r.nama || !r.kelas) { setErr('Nama dan kelas wajib diisi.'); return }
     try {
-      await simpanSiswa([r], siswa, me.peran === 'admin')
+      await simpanSiswa([r], dasar, me.peran === 'admin')
       setErr(''); setN((p) => ({ ...p, nama: '', nis: '' }))
       await reload()
     } catch (ex) { setErr('Gagal menambah: ' + ex.message) }
