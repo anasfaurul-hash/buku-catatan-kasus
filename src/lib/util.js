@@ -1,4 +1,4 @@
-export const LABEL = { guru: 'Guru', wali_kelas: 'Wali kelas', bk: 'Guru BK', admin: 'Admin' }
+export const LABEL = { guru: 'Guru', wali_kelas: 'Wali kelas', bk: 'Guru BK', sekpim: 'Sekpim', admin: 'Admin' }
 
 export const JENIS = [
   'Bobol/keluar tanpa ijin', 'Pacaran/Hubungan lawan jenis', 'Merokok', 'Perkelahian/konflik/bully',

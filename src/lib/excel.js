@@ -53,6 +53,7 @@ const normPeran = (v) => {
   const n = nk(v ?? '')
   if (!n) return ''
   if (n.includes('admin')) return 'admin'
+  if (n.includes('sekpim')) return 'sekpim'
   if (n.includes('bk') || n.includes('konseling')) return 'bk'
   if (n.includes('wali')) return 'wali_kelas'
   return 'guru'
