@@ -13,6 +13,19 @@ import GuruView from './GuruView'
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
 const APP_VERSION = '2026-12-01 · data-siswa-lengkap'
 
+const TREE_SEKPIM = [
+  { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
+  {
+    label: 'Rekap', ikon: '📊',
+    anak: [
+      { id: 'kasus', label: 'Rekap catatan kasus' },
+      { id: 'mufrodat', label: 'Rekap setoran Vocab / Mufrodat' },
+      { id: 'khulasoh', label: 'Rekap kehadiran Khulasoh / Waqiah' },
+    ],
+  },
+  { id: 'guru', label: 'Akun', ikon: '⚙️' },
+]
+
 export default function Main({ user }) {
   const [me, setMe] = useState({ id: user.id, peran: 'guru', nama: '' })
   const [kasus, setKasus] = useState([])
@@ -65,7 +78,7 @@ export default function Main({ user }) {
   // Struktur menu mengikuti peran
   const peran = me.peran
   const pengelola = peran === 'wali_kelas' || peran === 'bk' || peran === 'admin'
-  const tree = useMemo(() => [
+  const tree = useMemo(() => (peran === 'sekpim' ? TREE_SEKPIM : [
     { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
     {
       label: 'Wali kelas', ikon: '👥',
@@ -81,7 +94,7 @@ export default function Main({ user }) {
       { id: 'siswa', label: 'Data siswa', ikon: '🎓' },
     ]),
     { id: 'guru', label: peran === 'wali_kelas' ? 'Akun' : 'Guru', ikon: '⚙️' },
-  ], [peran, pengelola])
+  ]), [peran, pengelola])
 
   const semua = tree.flatMap((t) => (t.anak ? t.anak : [t]))
   const izin = (id) => semua.some((m) => m.id === id)

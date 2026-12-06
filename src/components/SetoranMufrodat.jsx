@@ -196,10 +196,12 @@ function Rekap({ siswa, kelas, me }) {
             </div>
           )}
         </div>
-        <div className="acts" style={{ marginTop: 16 }}>
-          <button className="btn ghost" type="button" onClick={() => window.print()}>Cetak / simpan PDF</button>
-          <button className="btn ghost" type="button" disabled={!agregat.length} onClick={unduh}>Unduh Excel</button>
-        </div>
+        {me.peran !== 'sekpim' && (
+          <div className="acts" style={{ marginTop: 16 }}>
+            <button className="btn ghost" type="button" onClick={() => window.print()}>Cetak / simpan PDF</button>
+            <button className="btn ghost" type="button" disabled={!agregat.length} onClick={unduh}>Unduh Excel</button>
+          </div>
+        )}
       </section>
 
       <KepalaCetak judul="Rekap Setoran Vocab / Mufrodat" sub={sub} pencetak={me.nama || 'guru'} />
@@ -238,6 +240,7 @@ function Rekap({ siswa, kelas, me }) {
 
 export default function SetoranMufrodat({ siswa, kelas, me }) {
   const [tab, setTab] = useState('input')
+  if (me.peran === 'sekpim') return <Rekap siswa={siswa} kelas={kelas} me={me} /> // Sekpim hanya melihat rekap
   return (
     <>
       <div className="tabs noprint" role="tablist">

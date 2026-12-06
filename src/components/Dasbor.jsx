@@ -27,7 +27,8 @@ export default function Dasbor({ kasus, siswa, kelas, me, buka, izin, setBulanRe
       ? { bulan: geserBulan(bln, -1), teks: `Rekap ${labelBulan(geserBulan(bln, -1))} sudah bisa dilihat.` }
       : null
 
-  const pintas = [['kasus', 'Catat kasus'], ['mufrodat', 'Input setoran vocab / mufrodat'], ['khulasoh', 'Input kehadiran Khulasoh/Waqiah']].filter(([id]) => izin(id))
+  const lihatSaja = me.peran === 'sekpim'
+  const pintas = lihatSaja ? [] : [['kasus', 'Catat kasus'], ['mufrodat', 'Input setoran vocab / mufrodat'], ['khulasoh', 'Input kehadiran Khulasoh/Waqiah']].filter(([id]) => izin(id))
 
   return (
     <>
@@ -59,6 +60,7 @@ export default function Dasbor({ kasus, siswa, kelas, me, buka, izin, setBulanRe
         </section>
       )}
 
+      {!lihatSaja && (
       <section className="sheet" style={{ marginTop: 26 }}>
         <h2>Catatan kasus terbaru</h2>
         {!kasus.length && <p className="hint">Belum ada catatan kasus.</p>}
@@ -70,6 +72,7 @@ export default function Dasbor({ kasus, siswa, kelas, me, buka, izin, setBulanRe
         ))}
         {kasus.length > 5 && <button className="btn ghost" type="button" style={{ marginTop: 14 }} onClick={() => buka('kasus', 'catatan')}>Lihat semua catatan</button>}
       </section>
+      )}
     </>
   )
 }

@@ -2,6 +2,8 @@ import KasusView from './KasusView'
 import RekapView from './RekapView'
 
 export default function WaliKasus({ tab, setTab, kasus, siswa, kelas, me, user, reload, bulan, setBulan }) {
+  // Sekpim hanya melihat rekap
+  if (me.peran === 'sekpim') return <RekapView kasus={kasus} me={me} user={user} bulan={bulan} setBulan={setBulan} />
   return (
     <>
       <div className="tabs noprint" role="tablist">
