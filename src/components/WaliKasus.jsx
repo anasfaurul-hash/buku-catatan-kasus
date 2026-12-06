@@ -3,7 +3,7 @@ import RekapView from './RekapView'
 
 export default function WaliKasus({ tab, setTab, kasus, siswa, kelas, me, user, reload, bulan, setBulan }) {
   // Sekpim hanya melihat rekap
-  if (me.peran === 'sekpim') return <RekapView kasus={kasus} me={me} user={user} bulan={bulan} setBulan={setBulan} />
+  if (me.peran === 'sekpim') return <RekapView kasus={kasus} kelas={kelas} me={me} user={user} bulan={bulan} setBulan={setBulan} />
   return (
     <>
       <div className="tabs noprint" role="tablist">
@@ -13,7 +13,7 @@ export default function WaliKasus({ tab, setTab, kasus, siswa, kelas, me, user, 
       </div>
       {tab === 'catatan'
         ? <KasusView kasus={kasus} siswa={siswa} kelas={kelas} me={me} user={user} reload={reload} />
-        : <RekapView kasus={kasus} me={me} user={user} bulan={bulan} setBulan={setBulan} />}
+        : <RekapView kasus={kasus} kelas={kelas} me={me} user={user} bulan={bulan} setBulan={setBulan} />}
     </>
   )
 }

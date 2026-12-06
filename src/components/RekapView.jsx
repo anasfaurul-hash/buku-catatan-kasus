@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { sb } from '../supabase'
 import { fmt, urutKelas, bulanIni, geserBulan, labelBulan, jenisUtama } from '../lib/util'
 import { Kop, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
@@ -18,8 +19,17 @@ function Bars({ rows }) {
   ))
 }
 
-export default function RekapView({ kasus, me, user, bulan, setBulan }) {
+export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan }) {
+  // BK, Sekpim, dan Admin melihat semua kelas: rekap per kelas lalu per siswa di kelas yang dipilih
+  const modeKelas = ['bk', 'sekpim', 'admin'].includes(me.peran)
   const [kf, setKf] = useState('')
+  const [wali, setWali] = useState('')
+  useEffect(() => {
+    if (!modeKelas || !kf) { setWali(''); return undefined }
+    let batal = false
+    sb.from('guru').select('nama').eq('kelas_wali', kf).limit(1).then(({ data }) => { if (!batal) setWali(data?.[0]?.nama || '') })
+    return () => { batal = true }
+  }, [modeKelas, kf])
   const [sf, setSf] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -29,7 +39,10 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
     kasus.forEach((k) => s.add(k.tgl.slice(0, 7)))
     return [...s].sort().reverse()
   }, [kasus, bulan])
-  const kelasList = useMemo(() => [...new Set(kasus.map((k) => k.kelas).filter(Boolean))].sort(urutKelas), [kasus])
+  const kelasList = useMemo(
+    () => [...new Set([...(modeKelas ? kelas.map((k) => k.nama) : []), ...kasus.map((k) => k.kelas).filter(Boolean)])].sort(urutKelas),
+    [kasus, kelas, modeKelas]
+  )
 
   const kunciSiswa = (k) => `${k.kelas || ''}|${k.nama}`
   const bulanKasus = useMemo(() => kasus.filter((k) => k.tgl.slice(0, 7) === bulan && (!kf || k.kelas === kf)), [kasus, bulan, kf])
@@ -63,6 +76,20 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
     return [...m.entries()].sort((a, b) => b[1] - a[1])
   }
   const perJenis = hitung((k) => jenisUtama(k.jenis))
+  const barisKelas = useMemo(() => {
+    const m = new Map()
+    const ambil = (nama) => {
+      if (!m.has(nama)) m.set(nama, { nama, n: 0, Ringan: 0, Sedang: 0, Berat: 0, belum: 0 })
+      return m.get(nama)
+    }
+    if (modeKelas) kelas.forEach((k) => ambil(k.nama))
+    bulanKasus.forEach((k) => {
+      const a = ambil(k.kelas || '(tanpa kelas)')
+      a.n++; a[k.lv]++
+      if (!k.selesai) a.belum++
+    })
+    return [...m.values()].sort((a, b) => urutKelas(a.nama, b.nama))
+  }, [bulanKasus, kelas, modeKelas])
   const perKelas = hitung((k) => k.kelas || '(tanpa kelas)')
   const perLv = TINGKAT.map(([t, c]) => [t, daftar.filter((k) => k.lv === t).length, c])
   const selesai = daftar.filter((k) => k.selesai).length
@@ -105,6 +132,14 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
       ])
       s2['!cols'] = [{ wch: 12 }, { wch: 8 }, { wch: 28 }, { wch: 28 }, { wch: 10 }, { wch: 14 }, { wch: 50 }, { wch: 36 }, { wch: 26 }]
       XLSX.utils.book_append_sheet(wb, s1, 'Ringkasan')
+      if (modeKelas && !kf) {
+        const sk = XLSX.utils.aoa_to_sheet([
+          ['Kelas', 'Jumlah kasus', 'Ringan', 'Sedang', 'Berat', 'Belum selesai'],
+          ...barisKelas.map((a) => [a.nama, a.n, a.Ringan, a.Sedang, a.Berat, a.belum]),
+        ])
+        sk['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 14 }]
+        XLSX.utils.book_append_sheet(wb, sk, 'Per Kelas')
+      }
       if (!siswaPilih) {
         const s3 = XLSX.utils.aoa_to_sheet([
           ['Kelas', 'Nama siswa', 'Jumlah kasus', 'Ringan', 'Sedang', 'Berat', 'Belum selesai'],
@@ -129,7 +164,7 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
               {bulanList.map((b) => <option key={b} value={b}>{labelBulan(b)}</option>)}
             </select>
           </div>
-          {kelasList.length > 1 && (
+          {(kelasList.length > 1 || modeKelas) && (
             <div>
               <label htmlFor="rKelas">Kelas</label>
               <select id="rKelas" value={kf} onChange={(e) => setKf(e.target.value)}>
@@ -146,22 +181,34 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
             </select>
           </div>
         </div>
-        <div className="acts" style={{ marginTop: 16 }}>
-          <button className="btn ghost" type="button" onClick={imprimir}>Cetak / simpan PDF</button>
-          <button className="btn ghost" type="button" disabled={busy || !daftar.length} onClick={unduh}>Unduh Excel</button>
-        </div>
+        {me.peran !== 'sekpim' && (
+          <div className="acts" style={{ marginTop: 16 }}>
+            <button className="btn ghost" type="button" onClick={imprimir}>Cetak / simpan PDF</button>
+            <button className="btn ghost" type="button" disabled={busy || !daftar.length} onClick={unduh}>Unduh Excel</button>
+          </div>
+        )}
       </section>
 
       <div className="printonly">
         <Kop />
         <h2 className="dok-judul">Rekap Catatan Kasus — {labelBulan(bulan)}{kf ? ` — Kelas ${kf}` : ''}{siswaPilih ? ` — ${siswaPilih.nama}${siswaPilih.kelas ? ` (${siswaPilih.kelas})` : ''}` : ''}</h2>
+        {kf && wali && <p style={{ textAlign: 'center', margin: '0 0 8px' }}>Wali kelas: {wali}</p>}
         <p>Dicetak oleh {me.nama || user.email} pada {fmt(new Date().toISOString().slice(0, 10))}</p>
       </div>
 
       {!daftar.length ? (
-        <div className="empty" style={{ marginTop: 26 }}>Tidak ada catatan kasus pada {labelBulan(bulan)}{kf ? ` untuk kelas ${kf}` : ''}.</div>
+        <>
+          {modeKelas && kf && (
+            <button className="btn ghost noprint" type="button" style={{ marginTop: 18 }} onClick={() => setKf('')}>← Semua kelas</button>
+          )}
+          <div className="empty" style={{ marginTop: 26 }}>Tidak ada catatan kasus pada {labelBulan(bulan)}{kf ? ` untuk kelas ${kf}` : ''}.</div>
+        </>
       ) : (
         <>
+          {modeKelas && kf && !siswaPilih && (
+            <button className="btn ghost noprint" type="button" style={{ marginTop: 18 }} onClick={() => setKf('')}>← Semua kelas</button>
+          )}
+          {modeKelas && kf && <p style={{ margin: '14px 0 0', fontWeight: 700 }}>Kelas {kf}{wali ? ` · Wali kelas: ${wali}` : ''}</p>}
           {siswaPilih && (
             <button className="btn ghost noprint" type="button" style={{ marginTop: 18 }} onClick={() => setSf('')}>← Semua siswa</button>
           )}
@@ -176,10 +223,34 @@ export default function RekapView({ kasus, me, user, bulan, setBulan }) {
           <div className="grid2">
             <section className="sheet"><h2>Menurut tingkat</h2><Bars rows={perLv} /></section>
             <section className="sheet"><h2>Menurut jenis kasus</h2><Bars rows={perJenis} /></section>
-            {!siswaPilih && <section className="sheet"><h2>Menurut kelas</h2><Bars rows={perKelas} /></section>}
+            {!siswaPilih && !kf && <section className="sheet"><h2>Menurut kelas</h2><Bars rows={perKelas} /></section>}
           </div>
 
-          {!siswaPilih && (
+          {modeKelas && !kf && !siswaPilih && (
+            <section className="sheet" style={{ marginTop: 26 }}>
+              <h2>Rekap per kelas</h2>
+              <div className="tw">
+                <table>
+                  <thead>
+                    <tr><th>No</th><th>Kelas</th><th>Jumlah kasus</th><th>Ringan</th><th>Sedang</th><th>Berat</th><th>Belum selesai</th><th className="noprint">Aksi</th></tr>
+                  </thead>
+                  <tbody>
+                    {barisKelas.map((a, i) => (
+                      <tr key={a.nama}>
+                        <td>{i + 1}</td><td><b>{a.nama}</b></td><td><b>{a.n}</b></td><td>{a.Ringan}</td><td>{a.Sedang}</td><td>{a.Berat}</td><td>{a.belum}</td>
+                        <td className="noprint">
+                          <button className="btn ghost" type="button" onClick={() => { setKf(a.nama); setSf(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Lihat</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="hint noprint" style={{ marginTop: 12 }}>Klik Lihat, atau pilih kelas di bagian atas, untuk melihat rekap per siswa pada kelas itu.</p>
+            </section>
+          )}
+
+          {!siswaPilih && (!modeKelas || kf) && (
             <section className="sheet" style={{ marginTop: 26 }}>
               <h2>Rekap per siswa</h2>
               <div className="tw">
