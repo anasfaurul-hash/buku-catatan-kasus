@@ -8,6 +8,7 @@ import WaliKasus from './WaliKasus'
 import SetoranMufrodat from './SetoranMufrodat'
 import KehadiranAmalan from './KehadiranAmalan'
 import DataSiswa from './DataSiswa'
+import BukuInduk from './BukuInduk'
 import GuruView from './GuruView'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
@@ -90,7 +91,7 @@ export default function Main({ user }) {
         ] : []),
       ],
     },
-    ...(peran === 'wali_kelas' ? [] : [
+    ...(peran === 'wali_kelas' ? [{ id: 'induk', label: 'Buku induk', ikon: '📒' }] : [
       { id: 'siswa', label: 'Data siswa', ikon: '🎓' },
     ]),
     { id: 'guru', label: peran === 'wali_kelas' ? 'Akun' : 'Guru', ikon: '⚙️' },
@@ -145,6 +146,7 @@ export default function Main({ user }) {
         <DataSiswa siswa={siswaAktif} siswaSemua={siswa} kelas={kelasAktif} kelasSemua={kelas} me={me}
           reloadSiswa={reloadSiswa} reloadKelas={loadKelas} reloadMe={loadMe} tahun={tahun} reloadTahun={loadTahun} />
       )}
+      {halaman === 'induk' && izin('induk') && <BukuInduk siswa={siswa} kelas={kelas} me={me} reload={reloadSiswa} />}
       {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} />}
 
       <p className="hint noprint" style={{ marginTop: 32, textAlign: 'center' }}>Versi aplikasi: {APP_VERSION}</p>

@@ -15,6 +15,8 @@ const TGL = ['tgl_lahir', 'tgl_masuk']
 
 export default function BukuInduk({ siswa, kelas, me, reload }) {
   const admin = me.peran === 'admin'
+  const wali = me.peran === 'wali_kelas'
+  const ubah = admin || wali // wali kelas hanya melihat siswa kelasnya (dibatasi juga oleh database)
   const [q, setQ] = useState('')
   const [kf, setKf] = useState('')
   const [st, setSt] = useState('Aktif')
@@ -29,7 +31,10 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
 
   useEffect(() => { setBatas(50) }, [q, kf, st])
 
-  const kelasList = useMemo(() => [...new Set([...kelas.map((k) => k.nama), ...siswa.map((s) => s.kelas)])].sort(urutKelas), [kelas, siswa])
+  const kelasList = useMemo(
+    () => [...new Set([...(wali ? [] : kelas.map((k) => k.nama)), ...siswa.map((s) => s.kelas)])].sort(urutKelas),
+    [kelas, siswa, wali]
+  )
   const needle = q.toLowerCase().trim()
   const daftar = useMemo(() => siswa
     .filter((s) => (!kf || s.kelas === kf) && (!st || (s.status || 'Aktif') === st)
@@ -40,6 +45,7 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
     const f = { id: s.id, err: '' }
     KOLOM.forEach((k) => { f[k] = s[k] ?? '' })
     f.status = s.status || 'Aktif'
+    f.nisAsli = s.nis || ''
     setForm(f)
   }
 
@@ -91,12 +97,21 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
     setImpBusy(true)
     try {
       const rows = imp.cocok.map(({ s, r }) => ({ id: s.id, nis: s.nis ?? null, nama: s.nama, kelas: s.kelas, ...gabung(s, r) }))
-      for (let i = 0; i < rows.length; i += 200) {
-        const { error } = await sb.from('siswa').upsert(rows.slice(i, i + 200), { onConflict: 'id' })
-        if (error) throw new Error(pesanDb(error))
+      if (admin) {
+        for (let i = 0; i < rows.length; i += 200) {
+          const { error } = await sb.from('siswa').upsert(rows.slice(i, i + 200), { onConflict: 'id' })
+          if (error) throw new Error(pesanDb(error))
+        }
+      } else {
+        // Wali kelas: pembaruan satu per satu (upsert memerlukan hak menambah siswa, yang hanya dimiliki Admin)
+        for (let i = 0; i < rows.length; i += 10) {
+          const hasil = await Promise.all(rows.slice(i, i + 10).map(({ id, ...isi }) => sb.from('siswa').update(isi).eq('id', id)))
+          const gagal = hasil.find((h) => h.error)
+          if (gagal) throw new Error(pesanDb(gagal.error))
+        }
       }
       let ditambah = 0
-      if (tambahBaru && imp.baru.length) {
+      if (admin && tambahBaru && imp.baru.length) {
         const namaKelas = [...new Set(imp.baru.map((r) => r.kelas))]
         const k = await sb.from('kelas').upsert(namaKelas.map((nama) => ({ nama, tingkat: tingkatDari(nama) })), { onConflict: 'nama', ignoreDuplicates: true })
         if (k.error) throw new Error(pesanDb(k.error))
@@ -116,18 +131,18 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
   }
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
-  const ro = !admin
+  const ro = !ubah
 
   return (
     <>
       <section className="sheet">
         <h2>Buku induk</h2>
-        <p className="hint">Data lengkap siswa. {admin ? 'Klik ikon mata untuk melihat atau mengubah, ikon printer untuk mencetak.' : 'Hanya Admin yang dapat mengubah data.'}</p>
+        <p className="hint">Data lengkap siswa. {admin ? 'Klik ikon mata untuk melihat atau mengubah, ikon printer untuk mencetak.' : wali ? 'Anda dapat melengkapi data siswa kelas Anda. Kelas, status, dan NIS yang sudah terisi hanya dapat diubah oleh Admin.' : 'Hanya Admin dan wali kelas yang dapat mengubah data.'}</p>
         <div className="acts noprint" style={{ flexWrap: 'wrap', marginBottom: 14 }}>
           <button className="btn ghost" type="button" disabled={!daftar.length} onClick={ekspor}>Ekspor Excel ({daftar.length})</button>
           <button className="btn ghost" type="button" onClick={templat}>Unduh template</button>
         </div>
-        {admin && (
+        {ubah && (
           <details style={{ marginBottom: 16 }}>
             <summary>Impor dari Excel</summary>
             <p className="hint" style={{ marginTop: 10 }}>
@@ -139,7 +154,7 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
             <div role="status" className="hint" style={{ marginTop: 12 }}>{info}</div>
             {imp && (
               <>
-                {imp.baru.length > 0 && (
+                {admin && imp.baru.length > 0 && (
                   <label>
                     <input type="checkbox" checked={tambahBaru} onChange={(e) => setTambahBaru(e.target.checked)} />
                     Tambahkan {imp.baru.length} siswa yang belum ada (kelas dibuat otomatis bila belum ada)
@@ -178,7 +193,7 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
                     <td><span className={'badge ' + ((s.status || 'Aktif') === 'Aktif' ? 'on' : 'off')}>{s.status || 'Aktif'}</span></td>
                     <td>
                       <div className="aksi-ikon">
-                        <button className="circ kecil" type="button" title={admin ? 'Lihat / ubah' : 'Lihat'} aria-label={`Buka buku induk ${s.nama}`} onClick={() => buka(s)}><IkonMata /></button>
+                        <button className="circ kecil" type="button" title={ubah ? 'Lihat / ubah' : 'Lihat'} aria-label={`Buka buku induk ${s.nama}`} onClick={() => buka(s)}><IkonMata /></button>
                         <button className="circ kecil" type="button" title="Cetak buku induk" aria-label={`Cetak buku induk ${s.nama}`} onClick={() => cetakDokumen({ tipe: 'induk', s })}><IkonCetak /></button>
                       </div>
                     </td>
@@ -196,7 +211,7 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
       {form && (
         <Modal judul={`Buku induk — ${form.nama}`} onTutup={() => setForm(null)}>
           <div className="row">
-            <div><label htmlFor="biNis">NIS</label><input id="biNis" disabled={ro} value={form.nis} onChange={set('nis')} /></div>
+            <div><label htmlFor="biNis">NIS</label><input id="biNis" disabled={ro || (wali && !!form.nisAsli)} value={form.nis} onChange={set('nis')} /></div>
             <div><label htmlFor="biNisn">NISN</label><input id="biNisn" disabled={ro} value={form.nisn} onChange={set('nisn')} /></div>
           </div>
           <label htmlFor="biNama">Nama lengkap</label>
@@ -210,7 +225,7 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
             </div>
             <div>
               <label htmlFor="biKelas">Kelas</label>
-              <select id="biKelas" disabled={ro} value={form.kelas} onChange={set('kelas')}>
+              <select id="biKelas" disabled={!admin} value={form.kelas} onChange={set('kelas')}>
                 {kelasList.map((k) => <option key={k}>{k}</option>)}
               </select>
             </div>
@@ -233,13 +248,13 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
             <div><label htmlFor="biMasuk">Tanggal masuk</label><input id="biMasuk" type="date" disabled={ro} value={form.tgl_masuk} onChange={set('tgl_masuk')} /></div>
             <div>
               <label htmlFor="biStatus">Status</label>
-              <select id="biStatus" disabled={ro} value={form.status} onChange={set('status')}>
+              <select id="biStatus" disabled={!admin} value={form.status} onChange={set('status')}>
                 {STATUS.map((s) => <option key={s}>{s}</option>)}
               </select>
             </div>
           </div>
           {form.err && <div role="alert" style={{ color: 'var(--bad)', fontSize: 13, marginTop: 10 }}>{form.err}</div>}
-          {admin && <button className="btn" type="button" disabled={busy} onClick={simpan}>Simpan</button>}
+          {ubah && <button className="btn" type="button" disabled={busy} onClick={simpan}>Simpan</button>}
           <button className="btn ghost aksi" type="button" style={{ marginTop: 12 }} onClick={() => cetakDokumen({ tipe: 'induk', s: { ...form } })}><IkonCetak /> Cetak</button>
         </Modal>
       )}
