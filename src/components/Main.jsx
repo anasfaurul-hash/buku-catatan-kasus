@@ -112,7 +112,7 @@ export default function Main({ user }) {
     <>
       <header>
         <div className="eye">Pencatatan harian</div>
-        <h1>Buku Kasus <em>Kelas</em></h1>
+        <h1>Jurnal Wali <em>Kelas</em></h1>
         <p>{fmt(today())}</p>
         <div className="acct" role="status">
           <span>Masuk sebagai <b>{me.nama || user.email}</b> ({LABEL[me.peran] || 'Guru'}).</span>
