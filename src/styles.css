@@ -356,3 +356,25 @@ a{color:var(--accent)}
 .tanda.bad{background:var(--badbg);color:var(--bad);box-shadow:none}
 .tanda.warn{background:var(--warnbg);color:var(--warn);box-shadow:none}
 @media print{.linknama{color:inherit;text-decoration:none}.tanda{background:none!important;padding:0}}
+
+/* ===== Cetak rekap: ringkas agar tanda tangan muat di halaman yang sama ===== */
+@media print{
+  .wrap{max-width:none!important;width:auto!important;padding:0!important;margin:0!important}
+  .halaman-judul{display:none!important}
+  .kop{margin-bottom:8px}
+  .printonly .dok-judul{margin:4px 0 6px}
+  .printonly p{margin:0 0 4px}
+  .rstats{gap:8px;margin:8px 0}
+  .stat{padding:6px 10px;border-radius:10px}
+  .stat b{font-size:20px}
+  .stat span{font-size:10px}
+  .sheet{padding:8px 0 0;border:0!important;border-radius:0}
+  .sheet h2{font-size:15px;margin:0 0 4px}
+  .sheet+.sheet{margin-top:10px}
+  .rinci-kepala{margin-bottom:2px}
+  .tw{padding:0;margin-top:4px;border:0!important;border-radius:0}
+  table{font-size:11px}
+  th,td{padding:3px 6px}
+  .ttd{margin-top:14px;font-size:11px}
+  .ttd-ruang{height:50px}
+}
