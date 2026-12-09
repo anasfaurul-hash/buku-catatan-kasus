@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
-import { today, fmt, geserHari, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
+import { today, fmt, geserHari, bulanIni, geserBulan, labelBulan, daftarBulan, rentangBulan, rentangPeriode, labelPeriode, kunciPeriode, daftarBulanPanjang, kelasBoleh, urutKelas, byNama } from '../lib/util'
 import { ambilSemua } from '../lib/data'
 import { hitungRekapKehadiran, rincianKehadiran, tanpaMinggu } from '../lib/rekapSetoran'
 import { unduhXlsx } from '../lib/xlsxOut'
@@ -151,6 +151,12 @@ function Input({ siswa, kelas, me }) {
 function Rekap({ siswa, kelas, me }) {
   const boleh = kelasBoleh(kelas, me)
   const [bulan, setBulan] = useState(bulanIni())
+  const [mode, setMode] = useState('bulan') // 'bulan' | 'rentang'
+  const [dari, setDari] = useState(geserBulan(bulanIni(), -2))
+  const daftarB = daftarBulanPanjang(bulan, dari)
+  const mulai = mode === 'rentang' ? dari : bulan
+  const periode = labelPeriode(mulai, bulan)
+  const kPeriode = kunciPeriode(mulai, bulan)
   const [kl, setKl] = useState('')
   const [am, setAm] = useState('')
   const [rows, setRows] = useState([])
@@ -162,7 +168,7 @@ function Rekap({ siswa, kelas, me }) {
     let batal = false
     ;(async () => {
       try {
-        const { awal, akhir } = rentangBulan(bulan)
+        const { awal, akhir } = rentangPeriode(mulai, bulan)
         const data = await ambilSemua(() => {
           let q = sb.from('kehadiran_amalan').select('*').gte('tgl', awal).lt('tgl', akhir)
           if (kelasAktif) q = q.eq('kelas', kelasAktif)
@@ -173,7 +179,7 @@ function Rekap({ siswa, kelas, me }) {
       } catch (e) { if (!batal) setErr('Gagal memuat rekap: ' + e.message) }
     })()
     return () => { batal = true }
-  }, [bulan, kelasAktif, am])
+  }, [mulai, bulan, kelasAktif, am])
 
   // Rekap disamakan dengan Catat: hanya siswa di Data siswa, nama lama yang mirip ikut dicocokkan,
   // dan pertemuan yang sudah dicatat tanpa catatan untuk siswa itu dihitung "Belum diisi".
@@ -191,10 +197,10 @@ function Rekap({ siswa, kelas, me }) {
   const semuaSlot = agregat.reduce((n, a) => n + total(a), 0)
   const persenAll = semuaSlot ? Math.round((jumlah('Hadir') / semuaSlot) * 100) + '%' : '-'
   const sub = pilih
-    ? `${labelBulan(bulan)} — ${pilih.nama} (Kelas ${pilih.kelas})${am ? ` — ${am}` : ''}`
-    : `${labelBulan(bulan)}${kelasAktif ? ` — Kelas ${kelasAktif}` : ''}${am ? ` — ${am}` : ''}`
+    ? `${periode} — ${pilih.nama} (Kelas ${pilih.kelas})${am ? ` — ${am}` : ''}`
+    : `${periode}${kelasAktif ? ` — Kelas ${kelasAktif}` : ''}${am ? ` — ${am}` : ''}`
 
-  const unduh = () => pilih ? unduhXlsx(`rekap-kehadiran-${bulan}-${pilih.nama.replace(/[^A-Za-z0-9]+/g, '-')}${am ? '-' + am : ''}.xlsx`, [{
+  const unduh = () => pilih ? unduhXlsx(`rekap-kehadiran-${kPeriode}-${pilih.nama.replace(/[^A-Za-z0-9]+/g, '-')}${am ? '-' + am : ''}.xlsx`, [{
     judul: 'Rekap Kehadiran Siswa',
     baris: [
       ['Rekap Kehadiran Khulasoh / Waqiah per Siswa', sub], [],
@@ -203,7 +209,7 @@ function Rekap({ siswa, kelas, me }) {
       ...rincian.map((r, i) => [i + 1, fmt(r.tgl), r.amalan, r.status]),
     ],
     lebar: [6, 30, 14, 14],
-  }]) : unduhXlsx(`rekap-kehadiran-${bulan}${kelasAktif ? '-' + kelasAktif : ''}${am ? '-' + am : ''}.xlsx`, [{
+  }]) : unduhXlsx(`rekap-kehadiran-${kPeriode}${kelasAktif ? '-' + kelasAktif : ''}${am ? '-' + am : ''}.xlsx`, [{
     judul: 'Rekap Kehadiran',
     baris: [
       ['Rekap Kehadiran Khulasoh / Waqiah', sub], [],
@@ -216,12 +222,26 @@ function Rekap({ siswa, kelas, me }) {
   return (
     <>
       <section className="sheet noprint">
-        <h2>Rekap bulanan kehadiran</h2>
+        <h2>Rekap kehadiran</h2>
         <div className="row">
           <div>
-            <label htmlFor="rhBulan">Bulan</label>
+            <label htmlFor="rhMode">Periode</label>
+            <select id="rhMode" value={mode} onChange={(e) => setMode(e.target.value)}>
+              <option value="bulan">Per bulan</option><option value="rentang">Beberapa bulan</option>
+            </select>
+          </div>
+          {mode === 'rentang' && (
+            <div>
+              <label htmlFor="rhDari">Dari bulan</label>
+              <select id="rhDari" value={dari} onChange={(e) => setDari(e.target.value)}>
+                {daftarB.map((b) => <option key={b} value={b}>{labelBulan(b)}</option>)}
+              </select>
+            </div>
+          )}
+          <div>
+            <label htmlFor="rhBulan">{mode === 'rentang' ? 'Sampai bulan' : 'Bulan'}</label>
             <select id="rhBulan" value={bulan} onChange={(e) => setBulan(e.target.value)}>
-              {daftarBulan(bulan).map((b) => <option key={b} value={b}>{labelBulan(b)}</option>)}
+              {daftarB.map((b) => <option key={b} value={b}>{labelBulan(b)}</option>)}
             </select>
           </div>
           <div>
@@ -271,7 +291,7 @@ function Rekap({ siswa, kelas, me }) {
               <h2>{pilih.nama}<small> · Kelas {pilih.kelas}</small></h2>
               <button className="btn ghost noprint" type="button" onClick={() => setSid('')}>‹ Semua siswa</button>
             </div>
-            {!rincian.length ? <div className="empty">Belum ada kehadiran tercatat bulan ini.</div> : (
+            {!rincian.length ? <div className="empty">Belum ada kehadiran tercatat pada periode ini.</div> : (
               <div className="tw">
                 <table>
                   <thead><tr><th>No</th><th>Tanggal</th><th>Amalan</th><th>Status</th></tr></thead>
@@ -329,7 +349,7 @@ export default function KehadiranAmalan({ siswa, kelas, me }) {
   return (
     <>
       <div className="tabs noprint" role="tablist">
-        {[['input', 'Catat'], ['rekap', 'Rekap bulanan']].map(([id, l]) => (
+        {[['input', 'Catat'], ['rekap', 'Rekap']].map(([id, l]) => (
           <button key={id} className="tab" role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}>{l}</button>
         ))}
       </div>
