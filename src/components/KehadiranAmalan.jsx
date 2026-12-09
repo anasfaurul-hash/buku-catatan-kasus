@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
 import { today, fmt, geserHari, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
 import { ambilSemua } from '../lib/data'
+import { hitungRekapKehadiran } from '../lib/rekapSetoran'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
@@ -173,33 +174,29 @@ function Rekap({ siswa, kelas, me }) {
     return () => { batal = true }
   }, [bulan, kelasAktif, am])
 
-  const agregat = useMemo(() => {
-    const m = new Map()
-    const ambil = (k, n) => {
-      const key = `${k}|${n}`
-      if (!m.has(key)) m.set(key, { kelas: k, nama: n, Hadir: 0, Izin: 0, Sakit: 0, Alpa: 0 })
-      return m.get(key)
-    }
-    siswa.filter((s) => boleh.includes(s.kelas) && (!kelasAktif || s.kelas === kelasAktif)).forEach((s) => ambil(s.kelas, s.nama))
-    rows.forEach((r) => { ambil(r.kelas, r.nama)[r.status]++ })
-    return [...m.values()].sort((a, b) => urutKelas(a.kelas, b.kelas) || a.nama.localeCompare(b.nama, 'id'))
+  // Rekap disamakan dengan Catat: hanya siswa di Data siswa, nama lama yang mirip ikut dicocokkan,
+  // dan pertemuan yang sudah dicatat tanpa catatan untuk siswa itu dihitung "Belum diisi".
+  const { agregat, tidakCocok } = useMemo(() => {
+    const scope = siswa.filter((s) => boleh.includes(s.kelas) && (!kelasAktif || s.kelas === kelasAktif))
+    return hitungRekapKehadiran(scope, rows)
   }, [siswa, rows, boleh, kelasAktif])
 
-  const total = (a) => a.Hadir + a.Izin + a.Sakit + a.Alpa
+  const total = (a) => a.Hadir + a.Izin + a.Sakit + a.Alpa + a.Kosong
   const persen = (a) => (total(a) ? Math.round((a.Hadir / total(a)) * 100) + '%' : '-')
   const pertemuan = new Set(rows.map((r) => `${r.tgl}|${r.amalan}|${r.kelas}`)).size
-  const hadirAll = rows.filter((r) => r.status === 'Hadir').length
-  const persenAll = rows.length ? Math.round((hadirAll / rows.length) * 100) + '%' : '-'
+  const jumlah = (k) => agregat.reduce((n, a) => n + a[k], 0)
+  const semuaSlot = agregat.reduce((n, a) => n + total(a), 0)
+  const persenAll = semuaSlot ? Math.round((jumlah('Hadir') / semuaSlot) * 100) + '%' : '-'
   const sub = `${labelBulan(bulan)}${kelasAktif ? ` — Kelas ${kelasAktif}` : ''}${am ? ` — ${am}` : ''}`
 
   const unduh = () => unduhXlsx(`rekap-kehadiran-${bulan}${kelasAktif ? '-' + kelasAktif : ''}${am ? '-' + am : ''}.xlsx`, [{
     judul: 'Rekap Kehadiran',
     baris: [
       ['Rekap Kehadiran Khulasoh / Waqiah', sub], [],
-      ['Kelas', 'Nama', 'Hadir', 'Izin', 'Sakit', 'Alpa', 'Persen hadir'],
-      ...agregat.map((a) => [a.kelas, a.nama, a.Hadir, a.Izin, a.Sakit, a.Alpa, persen(a)]),
+      ['Kelas', 'Nama', 'Hadir', 'Izin', 'Sakit', 'Alpa', 'Belum diisi', 'Persen hadir'],
+      ...agregat.map((a) => [a.kelas, a.nama, a.Hadir, a.Izin, a.Sakit, a.Alpa, a.Kosong, persen(a)]),
     ],
-    lebar: [8, 34, 10, 10, 10, 10, 14],
+    lebar: [8, 34, 10, 10, 10, 10, 12, 14],
   }])
 
   return (
@@ -238,12 +235,13 @@ function Rekap({ siswa, kelas, me }) {
 
       <KepalaCetak judul="Rekap Kehadiran Khulasoh / Waqiah" sub={sub} pencetak={me.nama || 'guru'} />
       {err && <p role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
+      {tidakCocok > 0 && <p className="hint noprint">{tidakCocok} catatan tidak dihitung karena namanya tidak ditemukan di Data siswa.</p>}
 
       <div className="rstats">
         <div className="stat hl"><b>{persenAll}</b><span>rata-rata kehadiran</span></div>
         <div className="stat"><b>{pertemuan}</b><span>pertemuan tercatat</span></div>
-        <div className="stat"><b>{rows.filter((r) => r.status === 'Alpa').length}</b><span>alpa</span></div>
-        <div className="stat"><b>{rows.filter((r) => r.status === 'Izin' || r.status === 'Sakit').length}</b><span>izin / sakit</span></div>
+        <div className="stat"><b>{jumlah('Alpa')}</b><span>alpa</span></div>
+        <div className="stat"><b>{jumlah('Izin') + jumlah('Sakit')}</b><span>izin / sakit</span></div>
       </div>
 
       <section className="sheet">
@@ -251,12 +249,12 @@ function Rekap({ siswa, kelas, me }) {
         {!agregat.length ? <div className="empty">Belum ada data.</div> : (
           <div className="tw">
             <table>
-              <thead><tr><th>No</th>{!kelasAktif && <th>Kelas</th>}<th>Nama</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpa</th><th>% hadir</th></tr></thead>
+              <thead><tr><th>No</th>{!kelasAktif && <th>Kelas</th>}<th>Nama</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpa</th><th>Belum diisi</th><th>% hadir</th></tr></thead>
               <tbody>
                 {agregat.map((a, i) => (
-                  <tr key={a.kelas + a.nama}>
+                  <tr key={a.id}>
                     <td>{i + 1}</td>{!kelasAktif && <td>{a.kelas}</td>}<td>{a.nama}</td>
-                    <td>{a.Hadir}</td><td>{a.Izin}</td><td>{a.Sakit}</td><td>{a.Alpa}</td><td>{persen(a)}</td>
+                    <td>{a.Hadir}</td><td>{a.Izin}</td><td>{a.Sakit}</td><td>{a.Alpa}</td><td>{a.Kosong}</td><td>{persen(a)}</td>
                   </tr>
                 ))}
               </tbody>
