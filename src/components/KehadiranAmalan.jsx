@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
 import { today, fmt, geserHari, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
 import { ambilSemua } from '../lib/data'
-import { hitungRekapKehadiran } from '../lib/rekapSetoran'
+import { hitungRekapKehadiran, tanpaMinggu } from '../lib/rekapSetoran'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
@@ -168,7 +168,7 @@ function Rekap({ siswa, kelas, me }) {
           if (am) q = q.eq('amalan', am)
           return q.order('tgl').order('id')
         })
-        if (!batal) { setRows(data); setErr('') }
+        if (!batal) { setRows(tanpaMinggu(data)); setErr('') } // hari Minggu libur, tidak direkap
       } catch (e) { if (!batal) setErr('Gagal memuat rekap: ' + e.message) }
     })()
     return () => { batal = true }
