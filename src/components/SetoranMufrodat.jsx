@@ -148,11 +148,11 @@ function Rekap({ siswa, kelas, me }) {
     return () => { batal = true }
   }, [bulan, kelasAktif])
 
-  // Hari kelas yang sudah dicatat tetapi tidak ada baris untuk siswa ini dihitung "Belum setor",
-  // sama seperti tampilan Catat (siswa tanpa catatan otomatis dianggap belum setor).
-  const agregat = useMemo(() => {
+  // Rekap disamakan dengan Catat: hanya siswa di Data siswa, nama lama yang mirip ikut dicocokkan,
+  // dan hari yang sudah dicatat tanpa catatan untuk siswa itu dihitung "Belum setor".
+  const { agregat, tidakCocok } = useMemo(() => {
     const scope = siswa.filter((s) => boleh.includes(s.kelas) && (!kelasAktif || s.kelas === kelasAktif))
-    return hitungRekapSetoran(scope, rows, siswa).map((a) => ({ ...a, belum: a.belum + a.kosong }))
+    return hitungRekapSetoran(scope, rows)
   }, [siswa, rows, boleh, kelasAktif])
 
   const jml = (a) => a.setor + a.belum
@@ -203,6 +203,7 @@ function Rekap({ siswa, kelas, me }) {
 
       <KepalaCetak judul="Rekap Setoran Vocab / Mufrodat" sub={sub} pencetak={me.nama || 'guru'} />
       {err && <p role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
+      {tidakCocok > 0 && <p className="hint noprint">{tidakCocok} catatan tidak dihitung karena namanya tidak ditemukan di Data siswa.</p>}
 
       <div className="rstats">
         <div className="stat hl"><b>{persenAll}</b><span>rata-rata setor</span></div>
@@ -219,7 +220,7 @@ function Rekap({ siswa, kelas, me }) {
               <thead><tr><th>No</th>{!kelasAktif && <th>Kelas</th>}<th>Nama</th><th>Setor</th><th>Belum setor</th><th>% setor</th></tr></thead>
               <tbody>
                 {agregat.map((a, i) => (
-                  <tr key={a.kelas + a.nama}>
+                  <tr key={a.id}>
                     <td>{i + 1}</td>{!kelasAktif && <td>{a.kelas}</td>}<td>{a.nama}</td><td>{a.setor}</td><td>{a.belum}</td><td>{persen(a)}</td>
                   </tr>
                 ))}
