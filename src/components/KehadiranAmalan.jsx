@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
 import { today, fmt, geserHari, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
 import { ambilSemua } from '../lib/data'
-import { hitungRekapKehadiran, tanpaMinggu } from '../lib/rekapSetoran'
+import { hitungRekapKehadiran, rincianKehadiran, tanpaMinggu } from '../lib/rekapSetoran'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
@@ -155,6 +155,7 @@ function Rekap({ siswa, kelas, me }) {
   const [am, setAm] = useState('')
   const [rows, setRows] = useState([])
   const [err, setErr] = useState('')
+  const [sid, setSid] = useState('')
   const kelasAktif = me.peran === 'wali_kelas' ? boleh[0] || '' : kl
 
   useEffect(() => {
@@ -176,10 +177,12 @@ function Rekap({ siswa, kelas, me }) {
 
   // Rekap disamakan dengan Catat: hanya siswa di Data siswa, nama lama yang mirip ikut dicocokkan,
   // dan pertemuan yang sudah dicatat tanpa catatan untuk siswa itu dihitung "Belum diisi".
-  const { agregat, tidakCocok } = useMemo(() => {
-    const scope = siswa.filter((s) => boleh.includes(s.kelas) && (!kelasAktif || s.kelas === kelasAktif))
-    return hitungRekapKehadiran(scope, rows)
-  }, [siswa, rows, boleh, kelasAktif])
+  const scope = useMemo(() => siswa.filter((s) => boleh.includes(s.kelas) && (!kelasAktif || s.kelas === kelasAktif)), [siswa, boleh, kelasAktif])
+  const { agregat, tidakCocok } = useMemo(() => hitungRekapKehadiran(scope, rows), [scope, rows])
+
+  // Rekap per siswa: rincian setiap pertemuan untuk satu siswa terpilih.
+  const pilih = agregat.find((a) => String(a.id) === String(sid)) || null
+  const rincian = useMemo(() => (pilih ? rincianKehadiran(scope, rows, pilih.id) : []), [scope, rows, pilih])
 
   const total = (a) => a.Hadir + a.Izin + a.Sakit + a.Alpa + a.Kosong
   const persen = (a) => (total(a) ? Math.round((a.Hadir / total(a)) * 100) + '%' : '-')
@@ -187,9 +190,20 @@ function Rekap({ siswa, kelas, me }) {
   const jumlah = (k) => agregat.reduce((n, a) => n + a[k], 0)
   const semuaSlot = agregat.reduce((n, a) => n + total(a), 0)
   const persenAll = semuaSlot ? Math.round((jumlah('Hadir') / semuaSlot) * 100) + '%' : '-'
-  const sub = `${labelBulan(bulan)}${kelasAktif ? ` — Kelas ${kelasAktif}` : ''}${am ? ` — ${am}` : ''}`
+  const sub = pilih
+    ? `${labelBulan(bulan)} — ${pilih.nama} (Kelas ${pilih.kelas})${am ? ` — ${am}` : ''}`
+    : `${labelBulan(bulan)}${kelasAktif ? ` — Kelas ${kelasAktif}` : ''}${am ? ` — ${am}` : ''}`
 
-  const unduh = () => unduhXlsx(`rekap-kehadiran-${bulan}${kelasAktif ? '-' + kelasAktif : ''}${am ? '-' + am : ''}.xlsx`, [{
+  const unduh = () => pilih ? unduhXlsx(`rekap-kehadiran-${bulan}-${pilih.nama.replace(/[^A-Za-z0-9]+/g, '-')}${am ? '-' + am : ''}.xlsx`, [{
+    judul: 'Rekap Kehadiran Siswa',
+    baris: [
+      ['Rekap Kehadiran Khulasoh / Waqiah per Siswa', sub], [],
+      ['Hadir', pilih.Hadir], ['Izin', pilih.Izin], ['Sakit', pilih.Sakit], ['Alpa', pilih.Alpa], ['Belum diisi', pilih.Kosong], ['Persen hadir', persen(pilih)], [],
+      ['No', 'Tanggal', 'Amalan', 'Status'],
+      ...rincian.map((r, i) => [i + 1, fmt(r.tgl), r.amalan, r.status]),
+    ],
+    lebar: [6, 30, 14, 14],
+  }]) : unduhXlsx(`rekap-kehadiran-${bulan}${kelasAktif ? '-' + kelasAktif : ''}${am ? '-' + am : ''}.xlsx`, [{
     judul: 'Rekap Kehadiran',
     baris: [
       ['Rekap Kehadiran Khulasoh / Waqiah', sub], [],
@@ -224,6 +238,13 @@ function Rekap({ siswa, kelas, me }) {
               </select>
             </div>
           )}
+          <div>
+            <label htmlFor="rhSiswa">Siswa</label>
+            <select id="rhSiswa" value={pilih ? String(pilih.id) : ''} onChange={(e) => setSid(e.target.value)}>
+              <option value="">Semua siswa</option>
+              {agregat.map((a) => <option key={a.id} value={String(a.id)}>{kelasAktif ? a.nama : `${a.kelas} · ${a.nama}`}</option>)}
+            </select>
+          </div>
         </div>
         {me.peran !== 'sekpim' && (
           <div className="acts" style={{ marginTop: 16 }}>
@@ -237,6 +258,37 @@ function Rekap({ siswa, kelas, me }) {
       {err && <p role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
       {tidakCocok > 0 && <p className="hint noprint">{tidakCocok} catatan tidak dihitung karena namanya tidak ditemukan di Data siswa.</p>}
 
+      {pilih ? (
+        <>
+          <div className="rstats">
+            <div className="stat hl"><b>{persen(pilih)}</b><span>persen hadir</span></div>
+            <div className="stat"><b>{pilih.Hadir}</b><span>hadir dari {total(pilih)} pertemuan</span></div>
+            <div className="stat"><b>{pilih.Alpa}</b><span>alpa</span></div>
+            <div className="stat"><b>{pilih.Izin + pilih.Sakit}</b><span>izin / sakit</span></div>
+          </div>
+          <section className="sheet">
+            <div className="rinci-kepala">
+              <h2>{pilih.nama}<small> · Kelas {pilih.kelas}</small></h2>
+              <button className="btn ghost noprint" type="button" onClick={() => setSid('')}>‹ Semua siswa</button>
+            </div>
+            {!rincian.length ? <div className="empty">Belum ada kehadiran tercatat bulan ini.</div> : (
+              <div className="tw">
+                <table>
+                  <thead><tr><th>No</th><th>Tanggal</th><th>Amalan</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {rincian.map((r, i) => (
+                      <tr key={`${r.tgl}|${r.amalan}`}>
+                        <td>{i + 1}</td><td>{fmt(r.tgl)}</td><td>{r.amalan}</td>
+                        <td><span className={`tanda ${r.status === 'Hadir' ? 'ok' : r.status === 'Alpa' ? 'bad' : r.status === 'Belum diisi' ? '' : 'warn'}`}>{r.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      ) : (<>
       <div className="rstats">
         <div className="stat hl"><b>{persenAll}</b><span>rata-rata kehadiran</span></div>
         <div className="stat"><b>{pertemuan}</b><span>pertemuan tercatat</span></div>
@@ -253,7 +305,7 @@ function Rekap({ siswa, kelas, me }) {
               <tbody>
                 {agregat.map((a, i) => (
                   <tr key={a.id}>
-                    <td>{i + 1}</td>{!kelasAktif && <td>{a.kelas}</td>}<td>{a.nama}</td>
+                    <td>{i + 1}</td>{!kelasAktif && <td>{a.kelas}</td>}<td><button className="linknama" type="button" title="Lihat rincian per pertemuan" onClick={() => setSid(String(a.id))}>{a.nama}</button></td>
                     <td>{a.Hadir}</td><td>{a.Izin}</td><td>{a.Sakit}</td><td>{a.Alpa}</td><td>{a.Kosong}</td><td>{persen(a)}</td>
                   </tr>
                 ))}
@@ -261,7 +313,9 @@ function Rekap({ siswa, kelas, me }) {
             </table>
           </div>
         )}
+        {agregat.length > 0 && <p className="hint noprint" style={{ marginTop: 10 }}>Ketuk nama siswa untuk melihat rincian per pertemuan.</p>}
       </section>
+      </>)}
       <div className="printonly">
         <TandaTangan kolom={[{ jabatan: 'Wali Kelas', nama: me.peran === 'wali_kelas' ? me.nama : '' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
       </div>
