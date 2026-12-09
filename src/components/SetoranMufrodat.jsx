@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
-import { today, fmt, geserHari, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
+import { today, fmt, geserHari, bulanIni, geserBulan, labelBulan, daftarBulan, rentangBulan, rentangPeriode, labelPeriode, kunciPeriode, daftarBulanPanjang, kelasBoleh, urutKelas, byNama } from '../lib/util'
 import { ambilSemua } from '../lib/data'
 import { hitungRekapSetoran, rincianSetoran, tanpaMinggu } from '../lib/rekapSetoran'
 import { unduhXlsx } from '../lib/xlsxOut'
@@ -127,6 +127,12 @@ function Input({ siswa, kelas, me }) {
 function Rekap({ siswa, kelas, me }) {
   const boleh = kelasBoleh(kelas, me)
   const [bulan, setBulan] = useState(bulanIni())
+  const [mode, setMode] = useState('bulan') // 'bulan' | 'rentang'
+  const [dari, setDari] = useState(geserBulan(bulanIni(), -2))
+  const daftarB = daftarBulanPanjang(bulan, dari)
+  const mulai = mode === 'rentang' ? dari : bulan
+  const periode = labelPeriode(mulai, bulan)
+  const kPeriode = kunciPeriode(mulai, bulan)
   const [kl, setKl] = useState('')
   const [rows, setRows] = useState([])
   const [err, setErr] = useState('')
@@ -137,7 +143,7 @@ function Rekap({ siswa, kelas, me }) {
     let batal = false
     ;(async () => {
       try {
-        const { awal, akhir } = rentangBulan(bulan)
+        const { awal, akhir } = rentangPeriode(mulai, bulan)
         const data = await ambilSemua(() => {
           let q = sb.from('setoran_mufrodat').select('*').gte('tgl', awal).lt('tgl', akhir)
           if (kelasAktif) q = q.eq('kelas', kelasAktif)
@@ -147,7 +153,7 @@ function Rekap({ siswa, kelas, me }) {
       } catch (e) { if (!batal) setErr('Gagal memuat rekap: ' + e.message) }
     })()
     return () => { batal = true }
-  }, [bulan, kelasAktif])
+  }, [mulai, bulan, kelasAktif])
 
   // Rekap disamakan dengan Catat: hanya siswa di Data siswa, nama lama yang mirip ikut dicocokkan,
   // dan hari yang sudah dicatat tanpa catatan untuk siswa itu dihitung "Belum setor".
@@ -165,10 +171,10 @@ function Rekap({ siswa, kelas, me }) {
   const hari = new Set(rows.map((r) => `${r.tgl}|${r.kelas}`)).size
   const persenAll = totalSetor + totalBelum ? Math.round((totalSetor / (totalSetor + totalBelum)) * 100) + '%' : '-'
   const sub = pilih
-    ? `${labelBulan(bulan)} — ${pilih.nama} (Kelas ${pilih.kelas})`
-    : `${labelBulan(bulan)}${kelasAktif ? ` — Kelas ${kelasAktif}` : ''}`
+    ? `${periode} — ${pilih.nama} (Kelas ${pilih.kelas})`
+    : `${periode}${kelasAktif ? ` — Kelas ${kelasAktif}` : ''}`
 
-  const unduh = () => pilih ? unduhXlsx(`rekap-mufrodat-${bulan}-${pilih.nama.replace(/[^A-Za-z0-9]+/g, '-')}.xlsx`, [{
+  const unduh = () => pilih ? unduhXlsx(`rekap-mufrodat-${kPeriode}-${pilih.nama.replace(/[^A-Za-z0-9]+/g, '-')}.xlsx`, [{
     judul: 'Rekap Mufrodat Siswa',
     baris: [
       ['Rekap Setoran Vocab / Mufrodat per Siswa', sub], [],
@@ -177,7 +183,7 @@ function Rekap({ siswa, kelas, me }) {
       ...rincian.map((r, i) => [i + 1, fmt(r.tgl), r.status, r.materi]),
     ],
     lebar: [6, 30, 14, 34],
-  }]) : unduhXlsx(`rekap-mufrodat-${bulan}${kelasAktif ? '-' + kelasAktif : ''}.xlsx`, [{
+  }]) : unduhXlsx(`rekap-mufrodat-${kPeriode}${kelasAktif ? '-' + kelasAktif : ''}.xlsx`, [{
     judul: 'Rekap Mufrodat',
     baris: [
       ['Rekap Setoran Vocab / Mufrodat', sub], [],
@@ -190,12 +196,26 @@ function Rekap({ siswa, kelas, me }) {
   return (
     <>
       <section className="sheet noprint">
-        <h2>Rekap bulanan setoran mufrodat</h2>
+        <h2>Rekap setoran mufrodat</h2>
         <div className="row">
           <div>
-            <label htmlFor="rmBulan">Bulan</label>
+            <label htmlFor="rmMode">Periode</label>
+            <select id="rmMode" value={mode} onChange={(e) => setMode(e.target.value)}>
+              <option value="bulan">Per bulan</option><option value="rentang">Beberapa bulan</option>
+            </select>
+          </div>
+          {mode === 'rentang' && (
+            <div>
+              <label htmlFor="rmDari">Dari bulan</label>
+              <select id="rmDari" value={dari} onChange={(e) => setDari(e.target.value)}>
+                {daftarB.map((b) => <option key={b} value={b}>{labelBulan(b)}</option>)}
+              </select>
+            </div>
+          )}
+          <div>
+            <label htmlFor="rmBulan">{mode === 'rentang' ? 'Sampai bulan' : 'Bulan'}</label>
             <select id="rmBulan" value={bulan} onChange={(e) => setBulan(e.target.value)}>
-              {daftarBulan(bulan).map((b) => <option key={b} value={b}>{labelBulan(b)}</option>)}
+              {daftarB.map((b) => <option key={b} value={b}>{labelBulan(b)}</option>)}
             </select>
           </div>
           {me.peran !== 'wali_kelas' && (
@@ -239,7 +259,7 @@ function Rekap({ siswa, kelas, me }) {
               <h2>{pilih.nama}<small> · Kelas {pilih.kelas}</small></h2>
               <button className="btn ghost noprint" type="button" onClick={() => setSid('')}>‹ Semua siswa</button>
             </div>
-            {!rincian.length ? <div className="empty">Belum ada setoran tercatat bulan ini.</div> : (
+            {!rincian.length ? <div className="empty">Belum ada setoran tercatat pada periode ini.</div> : (
               <div className="tw">
                 <table>
                   <thead><tr><th>No</th><th>Tanggal</th><th>Status</th><th>Materi</th></tr></thead>
@@ -297,7 +317,7 @@ export default function SetoranMufrodat({ siswa, kelas, me }) {
   return (
     <>
       <div className="tabs noprint" role="tablist">
-        {[['input', 'Catat'], ['rekap', 'Rekap bulanan']].map(([id, l]) => (
+        {[['input', 'Catat'], ['rekap', 'Rekap']].map(([id, l]) => (
           <button key={id} className="tab" role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}>{l}</button>
         ))}
       </div>
