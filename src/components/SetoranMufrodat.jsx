@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
 import { today, fmt, geserHari, bulanIni, labelBulan, daftarBulan, rentangBulan, kelasBoleh, urutKelas, byNama } from '../lib/util'
 import { ambilSemua } from '../lib/data'
+import { hitungRekapSetoran } from '../lib/rekapSetoran'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
@@ -147,23 +148,19 @@ function Rekap({ siswa, kelas, me }) {
     return () => { batal = true }
   }, [bulan, kelasAktif])
 
+  // Hari kelas yang sudah dicatat tetapi tidak ada baris untuk siswa ini dihitung "Belum setor",
+  // sama seperti tampilan Catat (siswa tanpa catatan otomatis dianggap belum setor).
   const agregat = useMemo(() => {
-    const m = new Map()
-    const ambil = (k, n) => {
-      const key = `${k}|${n}`
-      if (!m.has(key)) m.set(key, { kelas: k, nama: n, setor: 0, belum: 0 })
-      return m.get(key)
-    }
-    siswa.filter((s) => boleh.includes(s.kelas) && (!kelasAktif || s.kelas === kelasAktif)).forEach((s) => ambil(s.kelas, s.nama))
-    rows.forEach((r) => { const a = ambil(r.kelas, r.nama); if (r.status === 'Setor') a.setor++; else a.belum++ })
-    return [...m.values()].sort((a, b) => urutKelas(a.kelas, b.kelas) || a.nama.localeCompare(b.nama, 'id'))
+    const scope = siswa.filter((s) => boleh.includes(s.kelas) && (!kelasAktif || s.kelas === kelasAktif))
+    return hitungRekapSetoran(scope, rows, siswa).map((a) => ({ ...a, belum: a.belum + a.kosong }))
   }, [siswa, rows, boleh, kelasAktif])
 
   const jml = (a) => a.setor + a.belum
   const persen = (a) => (jml(a) ? Math.round((a.setor / jml(a)) * 100) + '%' : '-')
-  const totalSetor = rows.filter((r) => r.status === 'Setor').length
+  const totalSetor = agregat.reduce((n, a) => n + a.setor, 0)
+  const totalBelum = agregat.reduce((n, a) => n + a.belum, 0)
   const hari = new Set(rows.map((r) => `${r.tgl}|${r.kelas}`)).size
-  const persenAll = rows.length ? Math.round((totalSetor / rows.length) * 100) + '%' : '-'
+  const persenAll = totalSetor + totalBelum ? Math.round((totalSetor / (totalSetor + totalBelum)) * 100) + '%' : '-'
   const sub = `${labelBulan(bulan)}${kelasAktif ? ` — Kelas ${kelasAktif}` : ''}`
 
   const unduh = () => unduhXlsx(`rekap-mufrodat-${bulan}${kelasAktif ? '-' + kelasAktif : ''}.xlsx`, [{
@@ -211,7 +208,7 @@ function Rekap({ siswa, kelas, me }) {
         <div className="stat hl"><b>{persenAll}</b><span>rata-rata setor</span></div>
         <div className="stat"><b>{hari}</b><span>hari setoran tercatat</span></div>
         <div className="stat"><b>{totalSetor}</b><span>setor</span></div>
-        <div className="stat"><b>{rows.length - totalSetor}</b><span>belum setor</span></div>
+        <div className="stat"><b>{totalBelum}</b><span>belum setor</span></div>
       </div>
 
       <section className="sheet">
