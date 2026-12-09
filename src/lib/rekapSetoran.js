@@ -117,3 +117,46 @@ export function hitungRekapKehadiran(siswaScope, rows) {
   }).sort(urut)
   return { agregat, tidakCocok }
 }
+
+/** Rincian setoran satu siswa per tanggal (hari yang tercatat untuk kelasnya). */
+export function rincianSetoran(siswaScope, rows, siswaId) {
+  const target = siswaScope.find((s) => s.id === siswaId)
+  if (!target) return []
+  const cocok = buatPencocok(siswaScope)
+  const hari = new Map() // tgl -> { status, materi }
+  rows.forEach((r) => {
+    const s = cocok(r.kelas, r.nama)
+    if (!s || s.kelas !== target.kelas) return
+    if (!hari.has(r.tgl)) hari.set(r.tgl, null)
+    if (s.id !== target.id) return
+    const lama = hari.get(r.tgl)
+    if (!lama || (lama.status !== 'Setor' && r.status === 'Setor')) hari.set(r.tgl, { status: r.status, materi: r.materi || '' })
+  })
+  return [...hari.keys()].sort().map((tgl) => {
+    const c = hari.get(tgl)
+    return { tgl, status: c?.status === 'Setor' ? 'Setor' : 'Belum setor', materi: c?.materi || '', kosong: !c }
+  })
+}
+
+/** Rincian kehadiran Khulasoh / Waqiah satu siswa per pertemuan. */
+export function rincianKehadiran(siswaScope, rows, siswaId) {
+  const target = siswaScope.find((s) => s.id === siswaId)
+  if (!target) return []
+  const cocok = buatPencocok(siswaScope)
+  const pert = new Map() // tgl|amalan -> { status, persis }
+  rows.forEach((r) => {
+    const s = cocok(r.kelas, r.nama)
+    if (!s || s.kelas !== target.kelas) return
+    const k = `${r.tgl}|${r.amalan}`
+    if (!pert.has(k)) pert.set(k, null)
+    if (s.id !== target.id) return
+    const persis = r.nama === s.nama
+    const lama = pert.get(k)
+    if (!lama || (persis && !lama.persis)) pert.set(k, { status: r.status, persis })
+  })
+  return [...pert.keys()].sort().map((k) => {
+    const [tgl, amalan] = k.split('|')
+    const c = pert.get(k)
+    return { tgl, amalan, status: c?.status || 'Belum diisi', kosong: !c }
+  })
+}
