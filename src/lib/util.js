@@ -61,6 +61,25 @@ export const daftarBulan = (...tambahan) => {
   for (let i = 1; i <= 11; i++) s.add(geserBulan(bulanIni(), -i))
   return [...s].sort().reverse()
 }
+/** Periode rekap: satu bulan atau rentang beberapa bulan (dari..sampai, inklusif). */
+export const rentangPeriode = (dari, sampai) => {
+  const [a, b] = dari <= sampai ? [dari, sampai] : [sampai, dari]
+  return { awal: `${a}-01`, akhir: `${geserBulan(b, 1)}-01`, a, b }
+}
+export const labelPeriode = (dari, sampai) => {
+  const { a, b } = rentangPeriode(dari, sampai)
+  return a === b ? labelBulan(a) : `${labelBulan(a)} s.d. ${labelBulan(b)}`
+}
+export const kunciPeriode = (dari, sampai) => {
+  const { a, b } = rentangPeriode(dari, sampai)
+  return a === b ? a : `${a}_sd_${b}`
+}
+/** Daftar bulan untuk pilihan rentang: 24 bulan terakhir. */
+export const daftarBulanPanjang = (...tambahan) => {
+  const s = new Set([bulanIni(), ...tambahan])
+  for (let i = 1; i <= 23; i++) s.add(geserBulan(bulanIni(), -i))
+  return [...s].sort().reverse()
+}
 /** Daftar nama kelas yang boleh dikelola: wali kelas hanya kelasnya, admin/BK semua kelas. */
 export const kelasBoleh = (kelas, me) =>
   me.peran === 'wali_kelas' ? (me.kelas_wali ? [me.kelas_wali] : []) : kelas.map((k) => k.nama)
