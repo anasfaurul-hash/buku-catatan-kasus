@@ -12,7 +12,7 @@ import BukuInduk from './BukuInduk'
 import GuruView from './GuruView'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-09 · rekap-tanpa-minggu'
+const APP_VERSION = '2026-12-09 · rekap-per-siswa'
 
 const TREE_SEKPIM = [
   { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
