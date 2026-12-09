@@ -57,6 +57,14 @@ export function buatPencocok(daftarSiswa) {
   }
 }
 
+/** Hari Minggu libur: tanggal 'YYYY-MM-DD' yang jatuh pada hari Minggu tidak ikut direkap. */
+export const isMinggu = (tgl) => {
+  const [y, m, d] = String(tgl || '').slice(0, 10).split('-').map(Number)
+  if (!y || !m || !d) return false
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0
+}
+export const tanpaMinggu = (rows) => (rows || []).filter((r) => !isMinggu(r.tgl))
+
 const urut = (a, b) => urutKelas(a.kelas, b.kelas) || a.nama.localeCompare(b.nama, 'id')
 
 /** Rekap setoran mufrodat per siswa. Mengembalikan { agregat, tidakCocok }. */
