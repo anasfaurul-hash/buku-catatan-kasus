@@ -1,37 +1,111 @@
 import { urutKelas } from './util'
 
 /**
- * Rekap setoran per siswa.
- *  - siswaScope : siswa yang ditampilkan (sudah disaring kelas)
- *  - rows       : catatan setoran pada periode itu
- *  - semuaSiswa : seluruh daftar siswa (untuk mendeteksi catatan dengan nama yang tidak cocok)
- * "kosong" = jumlah hari setoran kelasnya (ada catatan untuk siswa lain) yang tidak ada catatannya untuk siswa ini.
- * Hari kosong dihitung sebagai belum setor pada persentase, supaya siswa yang tidak tercatat tidak "hilang".
+ * Rekap disamakan dengan halaman Catat:
+ *  - Yang tampil hanya siswa yang ada di Data siswa (seperti daftar di Catat).
+ *  - Catatan lama yang ejaan namanya sedikit berbeda (titik, spasi ganda, "M." / "MOCH." / "MUHAMMAD",
+ *    huruf dobel) dicocokkan otomatis ke siswa yang paling mirip di kelas yang sama.
+ *  - Hari/pertemuan yang sudah dicatat untuk kelas tetapi tidak ada catatan untuk siswa itu dihitung
+ *    sebagaimana tampil di Catat: "Belum setor" (mufrodat) atau "Belum diisi" (kehadiran).
  */
-export function hitungRekapSetoran(siswaScope, rows, semuaSiswa) {
+
+const SINGKATAN = new Set(['M', 'MOCH', 'MOCHAMAD', 'MOCHAMMAD', 'MOH', 'MOHAMAD', 'MOHAMMAD', 'MOHAMMED',
+  'MUH', 'MUHAMAD', 'MUHAMMAD', 'MUHAMMED', 'MUCH', 'MUCHAMAD', 'MUCHAMMAD', 'MHD', 'MOKH', 'MOKHAMMAD'])
+
+export const normNama = (n) => String(n ?? '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim()
+
+const kunciMirip = (n) => normNama(n).split(' ').map((t) => (SINGKATAN.has(t) ? 'M' : t)).join(' ')
+  .replace(/([A-Z])\1+/g, '$1') // huruf dobel: BADILLAH = BADILAH
+  .replace(/OE/g, 'U').replace(/DH/g, 'D').replace(/TH/g, 'T').replace(/KH/g, 'K')
+
+const bigram = (s) => {
+  const t = s.replace(/ /g, '')
   const m = new Map()
-  const ambil = (kelas, nama) => {
+  for (let i = 0; i < t.length - 1; i++) { const b = t.slice(i, i + 2); m.set(b, (m.get(b) || 0) + 1) }
+  return m
+}
+const mirip = (a, b) => {
+  if (a === b) return 1
+  const A = bigram(a), B = bigram(b)
+  let sama = 0, na = 0, nb = 0
+  A.forEach((v, k) => { na += v; sama += Math.min(v, B.get(k) || 0) })
+  B.forEach((v) => { nb += v })
+  return na + nb ? (2 * sama) / (na + nb) : 0
+}
+
+/** Membuat fungsi pencocok: (kelas, nama) -> siswa dari daftar, atau null bila tidak ada yang cukup mirip. */
+export function buatPencocok(daftarSiswa) {
+  const perKelas = new Map()
+  daftarSiswa.forEach((s) => {
+    if (!perKelas.has(s.kelas)) perKelas.set(s.kelas, [])
+    perKelas.get(s.kelas).push({ s, n: normNama(s.nama), k: kunciMirip(s.nama) })
+  })
+  const cache = new Map()
+  return (kelas, nama) => {
     const key = `${kelas}|${nama}`
-    if (!m.has(key)) m.set(key, { kelas, nama, setor: 0, belum: 0, kosong: 0, tgls: new Set(), yatim: false })
-    return m.get(key)
+    if (cache.has(key)) return cache.get(key)
+    const calon = perKelas.get(kelas) || []
+    let hasil = calon.find((c) => c.s.nama === nama)?.s
+    if (!hasil) { const n = normNama(nama); hasil = calon.find((c) => c.n === n)?.s }
+    if (!hasil) {
+      const k = kunciMirip(nama)
+      const sk = calon.map((c) => ({ s: c.s, v: mirip(c.k, k) })).sort((a, b) => b.v - a.v)
+      if (sk[0] && sk[0].v >= 0.8 && (!sk[1] || sk[0].v - sk[1].v >= 0.05)) hasil = sk[0].s
+    }
+    cache.set(key, hasil || null)
+    return hasil || null
   }
-  const ada = new Set(semuaSiswa.map((x) => `${x.kelas}|${x.nama}`))
-  siswaScope.forEach((s) => ambil(s.kelas, s.nama))
+}
 
+const urut = (a, b) => urutKelas(a.kelas, b.kelas) || a.nama.localeCompare(b.nama, 'id')
+
+/** Rekap setoran mufrodat per siswa. Mengembalikan { agregat, tidakCocok }. */
+export function hitungRekapSetoran(siswaScope, rows) {
+  const cocok = buatPencocok(siswaScope)
+  const status = new Map() // siswa.id -> Map(tgl -> status)
   const hariKelas = new Map()
+  let tidakCocok = 0
   rows.forEach((r) => {
-    const a = ambil(r.kelas, r.nama)
-    if (!ada.has(`${r.kelas}|${r.nama}`)) a.yatim = true
-    if (r.status === 'Setor') a.setor++; else a.belum++
-    a.tgls.add(r.tgl)
-    if (!hariKelas.has(r.kelas)) hariKelas.set(r.kelas, new Set())
-    hariKelas.get(r.kelas).add(r.tgl)
+    const s = cocok(r.kelas, r.nama)
+    if (!s) { tidakCocok++; return }
+    if (!hariKelas.has(s.kelas)) hariKelas.set(s.kelas, new Set())
+    hariKelas.get(s.kelas).add(r.tgl)
+    if (!status.has(s.id)) status.set(s.id, new Map())
+    const m = status.get(s.id)
+    if (m.get(r.tgl) !== 'Setor') m.set(r.tgl, r.status) // catatan dobel di tanggal yang sama: "Setor" menang
   })
+  const agregat = siswaScope.map((s) => {
+    const hari = [...(hariKelas.get(s.kelas) || [])]
+    const m = status.get(s.id) || new Map()
+    const setor = hari.filter((t) => m.get(t) === 'Setor').length
+    return { id: s.id, kelas: s.kelas, nama: s.nama, setor, belum: hari.length - setor }
+  }).sort(urut)
+  return { agregat, tidakCocok }
+}
 
-  m.forEach((a) => {
-    if (a.yatim) return
-    const hari = hariKelas.get(a.kelas)
-    a.kosong = hari ? [...hari].filter((t) => !a.tgls.has(t)).length : 0
+/** Rekap kehadiran Khulasoh / Waqiah per siswa. Mengembalikan { agregat, tidakCocok }. */
+export function hitungRekapKehadiran(siswaScope, rows) {
+  const cocok = buatPencocok(siswaScope)
+  const status = new Map() // siswa.id -> Map(tgl|amalan -> { status, persis })
+  const pertemuanKelas = new Map()
+  let tidakCocok = 0
+  rows.forEach((r) => {
+    const s = cocok(r.kelas, r.nama)
+    if (!s) { tidakCocok++; return }
+    const k = `${r.tgl}|${r.amalan}`
+    if (!pertemuanKelas.has(s.kelas)) pertemuanKelas.set(s.kelas, new Set())
+    pertemuanKelas.get(s.kelas).add(k)
+    if (!status.has(s.id)) status.set(s.id, new Map())
+    const m = status.get(s.id)
+    const persis = r.nama === s.nama
+    if (!m.has(k) || (persis && !m.get(k).persis)) m.set(k, { status: r.status, persis }) // catatan dobel: nama terbaru menang
   })
-  return [...m.values()].sort((a, b) => urutKelas(a.kelas, b.kelas) || a.nama.localeCompare(b.nama, 'id'))
+  const agregat = siswaScope.map((s) => {
+    const pert = [...(pertemuanKelas.get(s.kelas) || [])]
+    const m = status.get(s.id) || new Map()
+    const a = { id: s.id, kelas: s.kelas, nama: s.nama, Hadir: 0, Izin: 0, Sakit: 0, Alpa: 0, Kosong: 0 }
+    pert.forEach((k) => { const st = m.get(k)?.status; if (st && st in a) a[st]++; else a.Kosong++ })
+    return a
+  }).sort(urut)
+  return { agregat, tidakCocok }
 }
