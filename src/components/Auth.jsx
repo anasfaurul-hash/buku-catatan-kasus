@@ -33,7 +33,7 @@ export default function Auth() {
         </div>
         <form onSubmit={masuk}>
           <h2>Masuk ke Jurnal Wali Kelas</h2>
-          <label htmlFor="aEmail">Email</label>
+          <label htmlFor="aEmail">Username</label>
           <input id="aEmail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <label htmlFor="aPass">Kata sandi</label>
           <input id="aPass" type="password" autoComplete="current-password" required minLength={6} value={pass} onChange={(e) => setPass(e.target.value)} />
