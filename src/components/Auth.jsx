@@ -42,6 +42,9 @@ export default function Auth() {
             Daftar akun baru
           </button>
           <div role="alert" style={{ color: 'var(--bad)', fontSize: 13, marginTop: 8 }}>{msg}</div>
+          <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--muted)', marginTop: 16, marginBottom: 0 }}>
+            dikembangkan oleh : anasmediatec
+          </p>
         </form>
       </div>
     </section>
