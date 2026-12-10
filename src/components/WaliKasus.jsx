@@ -7,7 +7,7 @@ export default function WaliKasus({ tab, setTab, kasus, siswa, kelas, me, user, 
   return (
     <>
       <div className="tabs noprint" role="tablist">
-        {[['catatan', 'Catatan kasus'], ['rekap', 'Rekap bulanan']].map(([id, l]) => (
+        {[['catatan', 'Catatan kasus'], ['rekap', 'Rekap']].map(([id, l]) => (
           <button key={id} className="tab" role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}>{l}</button>
         ))}
       </div>
