@@ -163,7 +163,7 @@ td .btn.ghost{padding:4px 12px;font-size:12px}
 
 /* ===== Kop surat & dokumen cetak ===== */
 .dok-halaman{padding:16px 12px 60px;min-height:100vh}
-.dok-bar{display:flex;gap:12px;justify-content:center;max-width:210mm;margin:0 auto 14px;flex-wrap:wrap}
+.dok-bar{display:flex;align-items:center;gap:12px;justify-content:center;max-width:210mm;margin:0 auto 14px;flex-wrap:wrap}
 .dok-bar .btn{width:auto;margin:0;padding:11px 22px}
 .dokumen{background:#fff;color:#000;max-width:210mm;margin:0 auto;padding:12mm 14mm;box-shadow:0 6px 24px rgba(0,0,0,.25);font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.4}
 .dokumen table{width:100%;border-collapse:collapse}
@@ -183,8 +183,10 @@ td .btn.ghost{padding:4px 12px;font-size:12px}
 .ttd{margin-top:28px;font-size:11pt;color:#000;break-inside:avoid}
 .ttd-tgl{text-align:right;margin-bottom:8px}
 .ttd-baris{display:flex;justify-content:space-around;text-align:center;gap:12px}
-.ttd-baris>div{flex:1}
-.ttd-ruang{height:64px}
+.ttd-baris>div{flex:1;position:relative}
+.ttd-ruang{height:64px;position:relative}
+.ttd-img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-height:150%;max-width:96%;object-fit:contain;pointer-events:none}
+.ttd-stempel{position:absolute;left:50%;top:50%;width:28mm;height:28mm;max-width:none;object-fit:contain;transform:translate(-88%,-50%);opacity:.92;pointer-events:none}
 .ttd-nama{overflow-wrap:anywhere}
 @media screen and (max-width:640px){
   .dokumen{padding:14px;font-size:10pt}
@@ -378,3 +380,13 @@ a{color:var(--accent)}
   .ttd{margin-top:14px;font-size:11px}
   .ttd-ruang{height:50px}
 }
+
+/* ===== Stempel & tanda tangan ===== */
+.pilih-ttd{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.pilih-ttd input{width:auto;margin:0}
+.ttd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:14px}
+.ttd-item .ttd-pratinjau{margin-top:10px;min-height:110px;border-radius:14px;border:1px dashed var(--muted);display:flex;align-items:center;justify-content:center;padding:10px;background:#fff}
+.ttd-item .ttd-pratinjau img{max-height:120px;max-width:100%;object-fit:contain}
+.ttd-pad canvas{display:block;width:100%;height:180px;margin-top:10px;border-radius:14px;border:1px dashed var(--muted);background:#fff;touch-action:none;cursor:crosshair}
+@media screen and (max-width:640px){.ttd-stempel{width:20mm;height:20mm}}
+@media print{.ttd-stempel{width:26mm;height:26mm}}

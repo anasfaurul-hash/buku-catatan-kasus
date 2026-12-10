@@ -12,7 +12,7 @@ import BukuInduk from './BukuInduk'
 import GuruView from './GuruView'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-10 · login-username'
+const APP_VERSION = '2026-12-11 · stempel-ttd'
 
 const TREE_SEKPIM = [
   { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
@@ -147,7 +147,7 @@ export default function Main({ user }) {
           reloadSiswa={reloadSiswa} reloadKelas={loadKelas} reloadMe={loadMe} tahun={tahun} reloadTahun={loadTahun} />
       )}
       {halaman === 'induk' && izin('induk') && <BukuInduk siswa={siswa} kelas={kelas} me={me} reload={reloadSiswa} />}
-      {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} />}
+      {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} kelas={kelasAktif} />}
 
       <p className="hint noprint" style={{ marginTop: 32, textAlign: 'center' }}>Versi aplikasi: {APP_VERSION}</p>
       <Menu tree={tree} aktif={halaman} onPilih={buka} />

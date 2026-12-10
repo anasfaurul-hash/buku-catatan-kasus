@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '../supabase'
 import { Kop, TandaTangan } from './Kop'
+import { PilihanTtd } from './TtdStempel'
 import { SEKOLAH } from '../config/sekolah'
 import { LABEL, fmt, fmtPendek } from '../lib/util'
 
@@ -39,7 +40,7 @@ export function IsiDokumen({ dok, pengesah = {} }) {
             {baris.map(([a, b]) => <tr key={a}><td>{a}</td><td style={{ whiteSpace: 'pre-wrap' }}>{b}</td></tr>)}
           </tbody>
         </table>
-        <TandaTangan kolom={kolomPengesah(k.lv, pengesah)} />
+        <TandaTangan kolom={kolomPengesah(k.lv, pengesah)} kelas={k.kelas} />
       </>
     )
   }
@@ -62,7 +63,7 @@ export function IsiDokumen({ dok, pengesah = {} }) {
             {baris.map(([a, b]) => <tr key={a}><td>{a}</td><td style={{ whiteSpace: 'pre-wrap' }}>{b}</td></tr>)}
           </tbody>
         </table>
-        <TandaTangan kolom={[{ jabatan: 'Wali Kelas' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
+        <TandaTangan kelas={s.kelas} kolom={[{ jabatan: 'Wali Kelas' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
       </>
     )
   }
@@ -79,7 +80,7 @@ export function IsiDokumen({ dok, pengesah = {} }) {
           </tbody>
         </table>
         <p>Jumlah: {dok.siswa.length} siswa (Laki-laki {L}, Perempuan {P})</p>
-        <TandaTangan kolom={[{ jabatan: 'Wali Kelas' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
+        <TandaTangan kelas={dok.kelas} kolom={[{ jabatan: 'Wali Kelas' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
       </>
     )
   }
@@ -122,6 +123,7 @@ export default function DokumenCetak({ dok, onTutup }) {
     <div className="dok-halaman">
       <div className="dok-bar noprint">
         <button className="btn ghost" type="button" onClick={onTutup}>← Kembali</button>
+        <PilihanTtd />
         <button className="btn" type="button" onClick={() => window.print()}>Cetak / simpan PDF</button>
       </div>
       <div className="dokumen">

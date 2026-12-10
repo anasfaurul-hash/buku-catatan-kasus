@@ -4,6 +4,7 @@ import { LABEL } from '../lib/util'
 import { cetakDokumen } from '../lib/cetak'
 import TambahGuru from './TambahGuru'
 import GantiSandi from './GantiSandi'
+import PengaturanTtd from './TtdStempel'
 
 function BarisGuru({ g, reload }) {
   const [v, setV] = useState({ peran: g.peran, kelas_wali: g.kelas_wali || '', aktif: g.aktif })
@@ -40,7 +41,7 @@ function BarisGuru({ g, reload }) {
   )
 }
 
-export default function GuruView({ me, reloadMe }) {
+export default function GuruView({ me, reloadMe, kelas = [] }) {
   const [p, setP] = useState({ nama: '', nip: '', no_hp: '', mapel: '' })
   const [msg, setMsg] = useState('')
   const [daftar, setDaftar] = useState([])
@@ -83,6 +84,8 @@ export default function GuruView({ me, reloadMe }) {
       </section>
 
       <GantiSandi />
+
+      <PengaturanTtd me={me} kelas={kelas} />
 
       {me.peran === 'admin' && <TambahGuru onDone={muatDaftar} />}
 

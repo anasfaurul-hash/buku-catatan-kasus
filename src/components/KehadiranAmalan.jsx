@@ -5,6 +5,7 @@ import { ambilSemua } from '../lib/data'
 import { hitungRekapKehadiran, rincianKehadiran, tanpaMinggu } from '../lib/rekapSetoran'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
+import { PilihanTtd } from './TtdStempel'
 import { SEKOLAH } from '../config/sekolah'
 
 const STATUS = ['Hadir', 'Izin', 'Sakit', 'Alpa']
@@ -269,6 +270,7 @@ function Rekap({ siswa, kelas, me }) {
         {me.peran !== 'sekpim' && (
           <div className="acts" style={{ marginTop: 16 }}>
             <button className="btn ghost" type="button" onClick={() => window.print()}>Cetak / simpan PDF</button>
+            <PilihanTtd />
             <button className="btn ghost" type="button" disabled={!agregat.length} onClick={unduh}>Unduh Excel</button>
           </div>
         )}
@@ -337,7 +339,7 @@ function Rekap({ siswa, kelas, me }) {
       </section>
       </>)}
       <div className="printonly">
-        <TandaTangan kolom={[{ jabatan: 'Wali Kelas', nama: me.peran === 'wali_kelas' ? me.nama : '' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
+        <TandaTangan kelas={kl || (me.peran === 'wali_kelas' ? me.kelas_wali : '')} kolom={[{ jabatan: 'Wali Kelas', nama: me.peran === 'wali_kelas' ? me.nama : '' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
       </div>
     </>
   )

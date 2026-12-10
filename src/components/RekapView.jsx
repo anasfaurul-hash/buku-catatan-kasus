@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
 import { fmt, urutKelas, bulanIni, geserBulan, labelBulan, labelPeriode, kunciPeriode, jenisUtama } from '../lib/util'
 import { Kop, TandaTangan } from './Kop'
+import { PilihanTtd } from './TtdStempel'
 import { SEKOLAH } from '../config/sekolah'
 
 const TINGKAT = [['Berat', 'var(--bad)'], ['Sedang', 'var(--warn)'], ['Ringan', 'var(--ok)']]
@@ -208,6 +209,7 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
         {me.peran !== 'sekpim' && (
           <div className="acts" style={{ marginTop: 16 }}>
             <button className="btn ghost" type="button" onClick={imprimir}>Cetak / simpan PDF</button>
+            <PilihanTtd />
             <button className="btn ghost" type="button" disabled={busy || !daftar.length} onClick={unduh}>Unduh Excel</button>
           </div>
         )}
@@ -320,7 +322,7 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
         </>
       )}
       <div className="printonly">
-        <TandaTangan kolom={[{ jabatan: 'Wali Kelas / Guru BK' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
+        <TandaTangan kelas={kf || (me.peran === 'wali_kelas' ? me.kelas_wali : '')} kolom={[{ jabatan: 'Wali Kelas / Guru BK' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
       </div>
     </>
   )

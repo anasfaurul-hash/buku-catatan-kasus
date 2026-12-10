@@ -1,5 +1,6 @@
 import { SEKOLAH } from '../config/sekolah'
 import { today, fmtPendek, fmt } from '../lib/util'
+import { useTtd, usePakaiTtd, kunciWali, KUNCI_JABATAN } from '../lib/ttd'
 
 /** Kop surat madrasah (logo + identitas + garis ganda). Hanya tampil saat dicetak. */
 export function Kop() {
@@ -17,19 +18,34 @@ export function Kop() {
   )
 }
 
-/** Blok tanggal dan tanda tangan. kolom: [{ jabatan, nama? }] */
-export function TandaTangan({ kolom, tanggal = today() }) {
+/**
+ * Blok tanggal dan tanda tangan. kolom: [{ jabatan, nama?, kunci? }]
+ * kelas: dipakai untuk mengambil tanda tangan wali kelas. Stempel ditempel pada kolom Kepala Madrasah.
+ */
+export function TandaTangan({ kolom, tanggal = today(), kelas = '' }) {
+  const [pakai] = usePakaiTtd()
+  const kunciKolom = (k) => k.kunci || (/^wali kelas/i.test(k.jabatan) ? kunciWali(kelas) : KUNCI_JABATAN[k.jabatan] || '')
+  const adaKepala = kolom.some((k) => k.jabatan === 'Kepala Madrasah')
+  const ambil = useTtd(pakai ? [...kolom.map(kunciKolom), adaKepala ? 'stempel' : ''] : [])
+  const stempel = pakai && adaKepala ? ambil('stempel') : null
   return (
     <div className="ttd">
       <div className="ttd-tgl">{SEKOLAH.kota}, {fmtPendek(tanggal)}</div>
       <div className="ttd-baris">
-        {kolom.map((k) => (
-          <div key={k.jabatan}>
-            <div>{k.jabatan}</div>
-            <div className="ttd-ruang" />
-            <div className="ttd-nama">{k.nama ? <u>{k.nama}</u> : '(.............................)'}</div>
-          </div>
-        ))}
+        {kolom.map((k) => {
+          const g = pakai ? ambil(kunciKolom(k)) : null
+          const nama = k.nama || g?.nama || ''
+          return (
+            <div key={k.jabatan}>
+              <div>{k.jabatan}</div>
+              <div className="ttd-ruang">
+                {stempel && k.jabatan === 'Kepala Madrasah' && <img className="ttd-stempel" src={stempel.gambar} alt="" />}
+                {g?.gambar && <img className="ttd-img" src={g.gambar} alt="" />}
+              </div>
+              <div className="ttd-nama">{nama ? <u>{nama}</u> : '(.............................)'}</div>
+            </div>
+          )
+        })}
       </div>
     </div>
   )
