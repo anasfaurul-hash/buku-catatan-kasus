@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
-import { fmt, urutKelas, bulanIni, geserBulan, labelBulan, jenisUtama } from '../lib/util'
+import { fmt, urutKelas, bulanIni, geserBulan, labelBulan, labelPeriode, kunciPeriode, jenisUtama } from '../lib/util'
 import { Kop, TandaTangan } from './Kop'
 import { SEKOLAH } from '../config/sekolah'
 
@@ -32,20 +32,30 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
   }, [modeKelas, kf])
   const [sf, setSf] = useState('')
   const [busy, setBusy] = useState(false)
+  // Periode: satu bulan atau beberapa bulan (dari..sampai)
+  const [mode, setMode] = useState('bulan')
+  const [dari, setDari] = useState(geserBulan(bulan, -2))
+  const [bA, bB] = mode === 'rentang' ? (dari <= bulan ? [dari, bulan] : [bulan, dari]) : [bulan, bulan]
+  const jmlBulan = (() => { const [y1, m1] = bA.split('-').map(Number); const [y2, m2] = bB.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1) + 1 })()
+  const dalam = (tgl) => { const b = tgl.slice(0, 7); return b >= bA && b <= bB }
+  const laluA = geserBulan(bA, -jmlBulan), laluB = geserBulan(bA, -1)
+  const dalamLalu = (tgl) => { const b = tgl.slice(0, 7); return b >= laluA && b <= laluB }
+  const periode = labelPeriode(bA, bB)
+  const periodeLalu = jmlBulan > 1 ? 'periode sebelumnya' : 'bulan sebelumnya'
 
   const bulanList = useMemo(() => {
-    const s = new Set([bulan, bulanIni()])
-    for (let i = 1; i <= 11; i++) s.add(geserBulan(bulanIni(), -i))
+    const s = new Set([bulan, dari, bulanIni()])
+    for (let i = 1; i <= 23; i++) s.add(geserBulan(bulanIni(), -i))
     kasus.forEach((k) => s.add(k.tgl.slice(0, 7)))
     return [...s].sort().reverse()
-  }, [kasus, bulan])
+  }, [kasus, bulan, dari])
   const kelasList = useMemo(
     () => [...new Set([...(modeKelas ? kelas.map((k) => k.nama) : []), ...kasus.map((k) => k.kelas).filter(Boolean)])].sort(urutKelas),
     [kasus, kelas, modeKelas]
   )
 
   const kunciSiswa = (k) => `${k.kelas || ''}|${k.nama}`
-  const bulanKasus = useMemo(() => kasus.filter((k) => k.tgl.slice(0, 7) === bulan && (!kf || k.kelas === kf)), [kasus, bulan, kf])
+  const bulanKasus = useMemo(() => kasus.filter((k) => dalam(k.tgl) && (!kf || k.kelas === kf)), [kasus, bA, bB, kf])
   const siswaList = useMemo(() => {
     const m = new Map()
     bulanKasus.forEach((k) => m.set(kunciSiswa(k), { key: kunciSiswa(k), nama: k.nama, kelas: k.kelas || '' }))
@@ -56,7 +66,7 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
     () => bulanKasus.filter((k) => !siswaPilih || kunciSiswa(k) === siswaPilih.key).sort((a, b) => a.tgl.localeCompare(b.tgl)),
     [bulanKasus, siswaPilih]
   )
-  const lalu = kasus.filter((k) => k.tgl.slice(0, 7) === geserBulan(bulan, -1) && (!kf || k.kelas === kf)
+  const lalu = kasus.filter((k) => dalamLalu(k.tgl) && (!kf || k.kelas === kf)
     && (!siswaPilih || kunciSiswa(k) === siswaPilih.key)).length
   const barisSiswa = useMemo(() => {
     const m = new Map()
@@ -99,13 +109,13 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
   const oleh = (k) => (k.user_id === user.id ? me.nama || 'Saya' : k.guru?.nama || k.guru?.email || '')
 
   const ringkasanUmum = daftar.length
-    ? `Pada ${labelBulan(bulan)} tercatat ${daftar.length} kasus di ${perKelas.length} kelas, ${berat} di antaranya tingkat berat. ` +
+    ? `Pada ${periode} tercatat ${daftar.length} kasus di ${perKelas.length} kelas, ${berat} di antaranya tingkat berat. ` +
       `Sebanyak ${selesai} kasus (${persen}%) sudah selesai dan ${daftar.length - selesai} belum selesai. ` +
-      `Dibanding bulan sebelumnya (${lalu} kasus), jumlahnya ${selisih > 0 ? `naik ${selisih}` : selisih < 0 ? `turun ${-selisih}` : 'tidak berubah'}.`
+      `Dibanding ${periodeLalu} (${lalu} kasus), jumlahnya ${selisih > 0 ? `naik ${selisih}` : selisih < 0 ? `turun ${-selisih}` : 'tidak berubah'}.`
     : ''
   const ringkasan = siswaPilih && daftar.length
-    ? `${siswaPilih.nama}${siswaPilih.kelas ? ` (kelas ${siswaPilih.kelas})` : ''} tercatat ${daftar.length} kasus pada ${labelBulan(bulan)}, ${berat} di antaranya tingkat berat. ` +
-      `Sebanyak ${selesai} kasus (${persen}%) sudah selesai dan ${daftar.length - selesai} belum selesai. Bulan sebelumnya: ${lalu} kasus.`
+    ? `${siswaPilih.nama}${siswaPilih.kelas ? ` (kelas ${siswaPilih.kelas})` : ''} tercatat ${daftar.length} kasus pada ${periode}, ${berat} di antaranya tingkat berat. ` +
+      `Sebanyak ${selesai} kasus (${persen}%) sudah selesai dan ${daftar.length - selesai} belum selesai. ${jmlBulan > 1 ? 'Periode' : 'Bulan'} sebelumnya: ${lalu} kasus.`
     : ringkasanUmum
 
   function imprimir() {
@@ -118,7 +128,7 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
       const XLSX = await import('xlsx')
       const wb = XLSX.utils.book_new()
       const ringkas = [
-        ['Rekap Catatan Kasus', labelBulan(bulan)], [kf ? `Kelas ${kf}` : 'Semua kelas'], [siswaPilih ? `Siswa: ${siswaPilih.nama}` : 'Semua siswa'], [],
+        ['Rekap Catatan Kasus', periode], [kf ? `Kelas ${kf}` : 'Semua kelas'], [siswaPilih ? `Siswa: ${siswaPilih.nama}` : 'Semua siswa'], [],
         ['Total kasus', daftar.length], ['Selesai', selesai], ['Belum selesai', daftar.length - selesai], [],
         ['Menurut tingkat'], ...perLv.map(([t, n]) => [t, n]), [],
         ['Menurut jenis kasus'], ...perJenis, [],
@@ -149,17 +159,31 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
         XLSX.utils.book_append_sheet(wb, s3, 'Per Siswa')
       }
       XLSX.utils.book_append_sheet(wb, s2, 'Daftar Kasus')
-      XLSX.writeFile(wb, `rekap-kasus-${bulan}${kf ? '-' + kf : ''}${siswaPilih ? '-' + siswaPilih.nama.replace(/\s+/g, '_') : ''}.xlsx`)
+      XLSX.writeFile(wb, `rekap-kasus-${kunciPeriode(bA, bB)}${kf ? '-' + kf : ''}${siswaPilih ? '-' + siswaPilih.nama.replace(/\s+/g, '_') : ''}.xlsx`)
     } finally { setBusy(false) }
   }
 
   return (
     <>
       <section className="sheet noprint">
-        <h2>Rekap bulanan</h2>
+        <h2>Rekap catatan kasus</h2>
         <div className="row">
           <div>
-            <label htmlFor="rBulan">Bulan</label>
+            <label htmlFor="rMode">Periode</label>
+            <select id="rMode" value={mode} onChange={(e) => setMode(e.target.value)}>
+              <option value="bulan">Per bulan</option><option value="rentang">Beberapa bulan</option>
+            </select>
+          </div>
+          {mode === 'rentang' && (
+            <div>
+              <label htmlFor="rDari">Dari bulan</label>
+              <select id="rDari" value={dari} onChange={(e) => setDari(e.target.value)}>
+                {bulanList.map((b) => <option key={b} value={b}>{labelBulan(b)}</option>)}
+              </select>
+            </div>
+          )}
+          <div>
+            <label htmlFor="rBulan">{mode === 'rentang' ? 'Sampai bulan' : 'Bulan'}</label>
             <select id="rBulan" value={bulan} onChange={(e) => setBulan(e.target.value)}>
               {bulanList.map((b) => <option key={b} value={b}>{labelBulan(b)}</option>)}
             </select>
@@ -191,7 +215,7 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
 
       <div className="printonly">
         <Kop />
-        <h2 className="dok-judul">Rekap Catatan Kasus — {labelBulan(bulan)}{kf ? ` — Kelas ${kf}` : ''}{siswaPilih ? ` — ${siswaPilih.nama}${siswaPilih.kelas ? ` (${siswaPilih.kelas})` : ''}` : ''}</h2>
+        <h2 className="dok-judul">Rekap Catatan Kasus — {periode}{kf ? ` — Kelas ${kf}` : ''}{siswaPilih ? ` — ${siswaPilih.nama}${siswaPilih.kelas ? ` (${siswaPilih.kelas})` : ''}` : ''}</h2>
         {kf && wali && <p style={{ textAlign: 'center', margin: '0 0 8px' }}>Wali kelas: {wali}</p>}
         <p>Dicetak oleh {me.nama || user.email} pada {fmt(new Date().toISOString().slice(0, 10))}</p>
       </div>
@@ -201,7 +225,7 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
           {modeKelas && kf && (
             <button className="btn ghost noprint" type="button" style={{ marginTop: 18 }} onClick={() => setKf('')}>← Semua kelas</button>
           )}
-          <div className="empty" style={{ marginTop: 26 }}>Tidak ada catatan kasus pada {labelBulan(bulan)}{kf ? ` untuk kelas ${kf}` : ''}.</div>
+          <div className="empty" style={{ marginTop: 26 }}>Tidak ada catatan kasus pada {periode}{kf ? ` untuk kelas ${kf}` : ''}.</div>
         </>
       ) : (
         <>
