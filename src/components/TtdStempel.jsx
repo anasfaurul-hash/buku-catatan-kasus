@@ -117,7 +117,7 @@ function ItemTtd({ kunci, judul, stempel = false, namaTetap = '', bisaNama = fal
         <>
           <label className="pilih-ttd" style={{ marginTop: 10 }}>
             <input type="checkbox" checked={hapusLatar} onChange={(e) => setHapusLatar(e.target.checked)} />
-            Hapus latar putih (untuk foto/scan di kertas putih)
+            Hapus latar kertas (untuk foto/scan)
           </label>
           <input ref={file} type="file" accept="image/*" hidden onChange={pilihFile} />
           <div className="acts" style={{ marginTop: 10, flexWrap: 'wrap' }}>
