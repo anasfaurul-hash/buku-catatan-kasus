@@ -74,3 +74,17 @@ export async function hapusLibur(id) {
   if (error) throw new Error(error.message)
   await muatLibur(true)
 }
+
+/** Membuang satu tanggal dari sebuah rentang libur (rentang dipecah bila tanggal ada di tengah). */
+export async function hapusSatuTanggal(r, tgl, geserHari) {
+  const sisa = []
+  if (tgl > r.mulai) sisa.push({ mulai: r.mulai, sampai: geserHari(tgl, -1), keterangan: r.keterangan })
+  if (tgl < r.sampai) sisa.push({ mulai: geserHari(tgl, 1), sampai: r.sampai, keterangan: r.keterangan })
+  if (sisa.length) {
+    const { error } = await sb.from('hari_libur').insert(sisa)
+    if (error) throw new Error(error.message)
+  }
+  const { error } = await sb.from('hari_libur').delete().eq('id', r.id)
+  if (error) throw new Error(error.message)
+  await muatLibur(true)
+}

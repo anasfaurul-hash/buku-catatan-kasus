@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLibur, NAMA_HARI, simpanMingguan, tambahLibur, hapusLibur } from '../lib/libur'
 import { fmtPendek } from '../lib/util'
+import KalenderLibur from './KalenderLibur'
 
 const URUT_HARI = [1, 2, 3, 4, 5, 6, 0] // Senin..Minggu
 
@@ -57,7 +58,9 @@ export default function PengaturanLibur() {
         ))}
       </div>
 
-      <label>Tambah tanggal libur</label>
+      <KalenderLibur libur={libur} busy={busy} jalankan={jalankan} />
+
+      <label>Atau tambah lewat isian tanggal</label>
       <div className="row">
         <div><label htmlFor="lMulai">Dari tanggal</label><input id="lMulai" type="date" value={f.mulai} onChange={(e) => setF({ ...f, mulai: e.target.value })} /></div>
         <div><label htmlFor="lSampai">Sampai tanggal (opsional)</label><input id="lSampai" type="date" value={f.sampai} min={f.mulai || undefined} onChange={(e) => setF({ ...f, sampai: e.target.value })} /></div>
