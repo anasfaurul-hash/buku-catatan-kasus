@@ -5,6 +5,7 @@ import { cetakDokumen } from '../lib/cetak'
 import TambahGuru from './TambahGuru'
 import GantiSandi from './GantiSandi'
 import PengaturanTtd from './TtdStempel'
+import PengaturanLibur from './PengaturanLibur'
 
 function BarisGuru({ g, reload }) {
   const [v, setV] = useState({ peran: g.peran, kelas_wali: g.kelas_wali || '', aktif: g.aktif })
@@ -86,6 +87,8 @@ export default function GuruView({ me, reloadMe, kelas = [] }) {
       <GantiSandi />
 
       <PengaturanTtd me={me} kelas={kelas} />
+
+      {me.peran === 'admin' && <PengaturanLibur />}
 
       {me.peran === 'admin' && <TambahGuru onDone={muatDaftar} />}
 

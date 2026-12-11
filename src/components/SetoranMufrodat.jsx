@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sb } from '../supabase'
 import { today, fmt, geserHari, bulanIni, geserBulan, labelBulan, daftarBulan, rentangBulan, rentangPeriode, labelPeriode, kunciPeriode, daftarBulanPanjang, kelasBoleh, urutKelas, byNama } from '../lib/util'
 import { ambilSemua } from '../lib/data'
-import { hitungRekapSetoran, rincianSetoran, tanpaMinggu } from '../lib/rekapSetoran'
+import { hitungRekapSetoran, rincianSetoran } from '../lib/rekapSetoran'
+import { useLibur, tanpaLibur, keteranganLibur } from '../lib/libur'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
 import { PilihanTtd } from './TtdStempel'
@@ -22,6 +23,7 @@ const IkonSimpan = () => (
 function Input({ siswa, kelas, me }) {
   const boleh = kelasBoleh(kelas, me)
   const [tgl, setTgl] = useState(today())
+  const libur = useLibur()
   const [kl, setKl] = useState('')
   const [materi, setMateri] = useState('')
   const [isi, setIsi] = useState({})
@@ -90,6 +92,7 @@ function Input({ siswa, kelas, me }) {
 
       <input style={{ marginTop: 18 }} aria-label="Materi atau bab" placeholder="Materi / bab hari ini (opsional)" value={materi} onChange={(e) => setMateri(e.target.value)} />
       <p className="hint" style={{ margin: '14px 0 10px' }}>{fmt(tgl)} · {tercatat ? 'sudah dicatat' : 'belum dicatat'}</p>
+      {keteranganLibur(tgl, libur) && <p role="note" className="hint" style={{ color: 'var(--bad)', marginTop: 0 }}>Hari libur ({keteranganLibur(tgl, libur)}) — catatan hari ini tidak ikut direkap.</p>}
       {msg && <div role="status" className="hint">{msg}</div>}
 
       <div className="chips">
@@ -135,6 +138,7 @@ function Rekap({ siswa, kelas, me }) {
   const periode = labelPeriode(mulai, bulan)
   const kPeriode = kunciPeriode(mulai, bulan)
   const [kl, setKl] = useState('')
+  const libur = useLibur()
   const [rows, setRows] = useState([])
   const [err, setErr] = useState('')
   const [sid, setSid] = useState('')
@@ -150,11 +154,11 @@ function Rekap({ siswa, kelas, me }) {
           if (kelasAktif) q = q.eq('kelas', kelasAktif)
           return q.order('tgl').order('id')
         })
-        if (!batal) { setRows(tanpaMinggu(data)); setErr('') } // hari Minggu libur, tidak direkap
+        if (!batal) { setRows(tanpaLibur(data, libur)); setErr('') } // hari libur (diatur Admin) tidak direkap
       } catch (e) { if (!batal) setErr('Gagal memuat rekap: ' + e.message) }
     })()
     return () => { batal = true }
-  }, [mulai, bulan, kelasAktif])
+  }, [libur, mulai, bulan, kelasAktif])
 
   // Rekap disamakan dengan Catat: hanya siswa di Data siswa, nama lama yang mirip ikut dicocokkan,
   // dan hari yang sudah dicatat tanpa catatan untuk siswa itu dihitung "Belum setor".
