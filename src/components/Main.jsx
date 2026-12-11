@@ -10,9 +10,11 @@ import KehadiranAmalan from './KehadiranAmalan'
 import DataSiswa from './DataSiswa'
 import BukuInduk from './BukuInduk'
 import GuruView from './GuruView'
+import PengaturanTtd from './TtdStempel'
+import PengaturanLibur from './PengaturanLibur'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-11 · kalender-libur'
+const APP_VERSION = '2026-12-11 · menu-seting'
 
 const TREE_SEKPIM = [
   { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
@@ -24,7 +26,13 @@ const TREE_SEKPIM = [
       { id: 'khulasoh', label: 'Rekap kehadiran Khulasoh / Waqiah' },
     ],
   },
-  { id: 'guru', label: 'Akun', ikon: '⚙️' },
+  {
+    label: 'Seting', ikon: '⚙️',
+    anak: [
+      { id: 'guru', label: 'Akun' },
+      { id: 'ttd', label: 'Stempel & tanda tangan' },
+    ],
+  },
 ]
 
 export default function Main({ user }) {
@@ -94,7 +102,14 @@ export default function Main({ user }) {
     ...(peran === 'wali_kelas' ? [{ id: 'induk', label: 'Buku induk', ikon: '📒' }] : [
       { id: 'siswa', label: 'Data siswa', ikon: '🎓' },
     ]),
-    { id: 'guru', label: peran === 'wali_kelas' ? 'Akun' : 'Guru', ikon: '⚙️' },
+    {
+      label: 'Seting', ikon: '⚙️',
+      anak: [
+        { id: 'guru', label: peran === 'admin' ? 'Akun & data guru' : 'Akun' },
+        { id: 'ttd', label: 'Stempel & tanda tangan' },
+        ...(peran === 'admin' ? [{ id: 'libur', label: 'Hari libur (rekap mufrodat & kehadiran)' }] : []),
+      ],
+    },
   ]), [peran, pengelola])
 
   const semua = tree.flatMap((t) => (t.anak ? t.anak : [t]))
@@ -148,6 +163,8 @@ export default function Main({ user }) {
       )}
       {halaman === 'induk' && izin('induk') && <BukuInduk siswa={siswa} kelas={kelas} me={me} reload={reloadSiswa} />}
       {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} kelas={kelasAktif} />}
+      {halaman === 'ttd' && izin('ttd') && <PengaturanTtd me={me} kelas={kelasAktif} />}
+      {halaman === 'libur' && izin('libur') && <PengaturanLibur />}
 
       <p className="hint noprint" style={{ marginTop: 32, textAlign: 'center' }}>Versi aplikasi: {APP_VERSION}</p>
       <Menu tree={tree} aktif={halaman} onPilih={buka} />

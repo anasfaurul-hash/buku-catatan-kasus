@@ -5,7 +5,7 @@ import { sb } from '../supabase'
  * Hari libur untuk rekap Setoran Mufrodat dan Kehadiran Khulasoh / Waqiah.
  *  - mingguan: hari libur rutin tiap pekan (0 = Minggu ... 6 = Sabtu). Bawaan: Minggu.
  *  - tanggal : daftar { id, mulai, sampai, keterangan } (rentang inklusif, format 'YYYY-MM-DD').
- * Diatur Admin di menu Guru → Hari libur (tabel public.pengaturan & public.hari_libur, sql/14-hari-libur.sql).
+ * Diatur Admin di menu Seting → Hari libur (tabel public.pengaturan & public.hari_libur, sql/14-hari-libur.sql).
  */
 export const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
 const BAWAAN = { mingguan: [0], tanggal: [], siap: false, belumAda: false }
