@@ -14,7 +14,7 @@ import PengaturanTtd from './TtdStempel'
 import PengaturanLibur from './PengaturanLibur'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-11 · menu-seting'
+const APP_VERSION = '2026-12-13 · menu-kiri-atas'
 
 const TREE_SEKPIM = [
   { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
