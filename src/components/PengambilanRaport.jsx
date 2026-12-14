@@ -15,8 +15,36 @@ const tahunBawaan = () => {
 }
 const semesterBawaan = () => (new Date().getMonth() >= 6 ? 'Ganjil' : 'Genap')
 
+/** Tautan WhatsApp: 08xx / +62xx / 62xx → https://wa.me/62xx */
+const linkWa = (hp) => {
+  let d = String(hp || '').replace(/\D/g, '')
+  if (d.startsWith('0')) d = '62' + d.slice(1)
+  return d.length >= 9 ? `https://wa.me/${d}` : ''
+}
+const NoHp = ({ hp }) => {
+  if (!hp) return null
+  const u = linkWa(hp)
+  return u ? <a href={u} target="_blank" rel="noreferrer">{hp}</a> : <>{hp}</>
+}
+
+function FormKembali({ s, onSimpan, onBatal, busy }) {
+  const [tgl, setTgl] = useState(today())
+  return (
+    <div className="raport-form">
+      <div className="row">
+        <div><label htmlFor={`rp-k-${s.id}`}>Tanggal pengembalian</label>
+          <input id={`rp-k-${s.id}`} type="date" autoFocus value={tgl} onChange={(e) => setTgl(e.target.value)} /></div>
+      </div>
+      <div className="acts" style={{ flexWrap: 'wrap' }}>
+        <button className="btn" type="button" disabled={busy || !tgl} onClick={() => onSimpan(tgl)}>Simpan</button>
+        <button className="btn ghost" type="button" onClick={onBatal}>Batal</button>
+      </div>
+    </div>
+  )
+}
+
 function FormAmbil({ s, onSimpan, onBatal, busy }) {
-  const [f, setF] = useState({ tgl: today(), pengambil: '', hubungan: 'Ayah', catatan: '' })
+  const [f, setF] = useState({ tgl: today(), pengambil: '', hubungan: 'Ayah', no_hp: '', catatan: '' })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   return (
     <div className="raport-form">
@@ -25,7 +53,9 @@ function FormAmbil({ s, onSimpan, onBatal, busy }) {
           <input id={`rp-n-${s.id}`} autoFocus placeholder="mis. Bpk. Ahmad" value={f.pengambil} onChange={set('pengambil')} /></div>
         <div><label htmlFor={`rp-h-${s.id}`}>Hubungan</label>
           <select id={`rp-h-${s.id}`} value={f.hubungan} onChange={set('hubungan')}>{HUBUNGAN.map((h) => <option key={h}>{h}</option>)}</select></div>
-        <div><label htmlFor={`rp-t-${s.id}`}>Tanggal</label>
+        <div><label htmlFor={`rp-hp-${s.id}`}>No. HP/WA</label>
+          <input id={`rp-hp-${s.id}`} type="tel" inputMode="tel" placeholder="mis. 0812xxxxxxxx" value={f.no_hp} onChange={set('no_hp')} /></div>
+        <div><label htmlFor={`rp-t-${s.id}`}>Tanggal pengambilan</label>
           <input id={`rp-t-${s.id}`} type="date" value={f.tgl} onChange={set('tgl')} /></div>
         <div><label htmlFor={`rp-c-${s.id}`}>Catatan (opsional)</label>
           <input id={`rp-c-${s.id}`} value={f.catatan} onChange={set('catatan')} /></div>
@@ -48,10 +78,11 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
   const [th, setTh] = useState(tahun.find((t) => t.aktif)?.nama || tahunBawaan())
   const [smt, setSmt] = useState(semesterBawaan())
   const [kl, setKl] = useState('')
-  const [saring, setSaring] = useState('semua') // semua | sudah | belum
+  const [saring, setSaring] = useState('semua') // semua | sudah | belum | blmkembali | kembali
   const [cari, setCari] = useState('')
   const [data, setData] = useState({})
   const [buka, setBuka] = useState(null)
+  const [bukaKembali, setBukaKembali] = useState(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -74,17 +105,39 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
     setErr('')
     setData(Object.fromEntries(rows.map((r) => [r.nama, r])))
   }, [th, smt, kelasAktif])
-  useEffect(() => { muat(); setBuka(null) }, [muat])
+  useEffect(() => { muat(); setBuka(null); setBukaKembali(null) }, [muat])
 
   async function simpan(s, f) {
     setBusy(true); setMsg('')
     const { error } = await sb.from('pengambilan_raport').upsert({
       tahun: th, semester: smt, kelas: kelasAktif, nama: s.nama, nis: s.nis || null,
       tgl: f.tgl, pengambil: f.pengambil.trim(), hubungan: f.hubungan, catatan: f.catatan.trim() || null,
+      no_hp: f.no_hp.trim() || null,
     }, { onConflict: 'tahun,semester,kelas,nama' })
     setBusy(false)
-    if (error) { setMsg('Gagal menyimpan: ' + error.message); return }
+    if (error) { setMsg(gagal('menyimpan', error)); return }
     setMsg(`Raport ${s.nama} tercatat sudah diambil.`); setBuka(null); muat()
+  }
+
+  const gagal = (apa, error) => (/no_hp|tgl_kembali/i.test(error.message)
+    ? 'Kolom No. HP/WA atau tanggal pengembalian belum ada. Jalankan sql/16-raport-hp-pengembalian.sql sekali di Supabase SQL Editor.'
+    : `Gagal ${apa}: ` + error.message)
+
+  async function simpanKembali(s, tgl) {
+    setBusy(true); setMsg('')
+    const { error } = await sb.from('pengambilan_raport').update({ tgl_kembali: tgl }).eq('id', data[s.nama].id)
+    setBusy(false)
+    if (error) { setMsg(gagal('menyimpan', error)); return }
+    setMsg(`Raport ${s.nama} tercatat sudah dikembalikan.`); setBukaKembali(null); muat()
+  }
+
+  async function batalKembali(s) {
+    if (!window.confirm(`Batalkan catatan pengembalian raport ${s.nama}?`)) return
+    setBusy(true)
+    const { error } = await sb.from('pengambilan_raport').update({ tgl_kembali: null }).eq('id', data[s.nama].id)
+    setBusy(false)
+    if (error) { setMsg(gagal('membatalkan', error)); return }
+    setMsg(`Catatan pengembalian raport ${s.nama} dibatalkan.`); muat()
   }
 
   async function batal(s) {
@@ -97,7 +150,16 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
   }
 
   const nSudah = murid.filter((s) => data[s.nama]).length
-  const tampil = murid.filter((s) => (saring === 'semua' || (saring === 'sudah') === !!data[s.nama])
+  const nKembali = murid.filter((s) => data[s.nama]?.tgl_kembali).length
+  const cocok = (s) => {
+    const r = data[s.nama]
+    if (saring === 'sudah') return !!r
+    if (saring === 'belum') return !r
+    if (saring === 'blmkembali') return !!r && !r.tgl_kembali
+    if (saring === 'kembali') return !!r?.tgl_kembali
+    return true
+  }
+  const tampil = murid.filter((s) => cocok(s)
     && (!cari.trim() || s.nama.toLowerCase().includes(cari.trim().toLowerCase())))
   const sub = `Tahun Pelajaran ${th} · Semester ${smt} · Kelas ${kelasAktif}`
 
@@ -105,14 +167,16 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
     judul: 'Pengambilan Raport',
     baris: [
       ['Daftar Pengambilan Raport', sub], [],
-      ['Sudah diambil', nSudah], ['Belum diambil', murid.length - nSudah], [],
-      ['No', 'Nama', 'NIS', 'Status', 'Tanggal', 'Pengambil', 'Hubungan', 'Catatan'],
+      ['Sudah diambil', nSudah], ['Belum diambil', murid.length - nSudah],
+      ['Sudah dikembalikan', nKembali], ['Belum dikembalikan', nSudah - nKembali], [],
+      ['No', 'Nama', 'NIS', 'Status', 'Tgl pengambilan', 'Pengambil', 'Hubungan', 'No. HP/WA', 'Tgl pengembalian', 'Catatan'],
       ...murid.map((s, i) => {
         const r = data[s.nama]
-        return [i + 1, s.nama, s.nis || '', r ? 'Sudah diambil' : 'Belum diambil', r ? fmtPendek(r.tgl) : '', r?.pengambil || '', r?.hubungan || '', r?.catatan || '']
+        const st = !r ? 'Belum diambil' : r.tgl_kembali ? 'Sudah dikembalikan' : 'Diambil, belum kembali'
+        return [i + 1, s.nama, s.nis || '', st, r ? fmtPendek(r.tgl) : '', r?.pengambil || '', r?.hubungan || '', r?.no_hp || '', r?.tgl_kembali ? fmtPendek(r.tgl_kembali) : '', r?.catatan || '']
       }),
     ],
-    lebar: [6, 34, 14, 16, 20, 26, 14, 24],
+    lebar: [6, 34, 14, 22, 18, 26, 14, 18, 18, 24],
   }])
 
   if (!boleh.length) {
@@ -155,12 +219,14 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
         <div className="stat"><b>{murid.length}</b><span>siswa</span></div>
         <div className="stat"><b>{nSudah}</b><span>sudah diambil</span></div>
         <div className="stat"><b>{murid.length - nSudah}</b><span>belum diambil</span></div>
+        <div className="stat"><b>{nKembali}</b><span>sudah dikembalikan</span></div>
+        <div className="stat"><b>{nSudah - nKembali}</b><span>belum dikembalikan</span></div>
       </div>
 
       <section className="sheet">
         <div className="noprint">
           <div className="chips" style={{ flexWrap: 'wrap' }}>
-            {[['semua', `Semua (${murid.length})`], ['sudah', `Sudah (${nSudah})`], ['belum', `Belum (${murid.length - nSudah})`]].map(([v, l]) => (
+            {[['semua', `Semua (${murid.length})`], ['sudah', `Sudah diambil (${nSudah})`], ['belum', `Belum diambil (${murid.length - nSudah})`], ['blmkembali', `Belum kembali (${nSudah - nKembali})`], ['kembali', `Sudah kembali (${nKembali})`]].map(([v, l]) => (
               <button key={v} type="button" className="pill" aria-pressed={saring === v} onClick={() => setSaring(v)}
                 style={saring === v ? { boxShadow: 'var(--inset)', color: 'var(--accent)' } : undefined}>{l}</button>
             ))}
@@ -172,7 +238,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
         {!murid.length ? <div className="empty">Belum ada siswa di kelas {kelasAktif}.</div> : (<>
           <div className="tw noprint">
             <table>
-              <thead><tr><th>No</th><th>Siswa</th><th>Pengambilan</th></tr></thead>
+              <thead><tr><th>No</th><th>Siswa</th><th>Pengambilan &amp; pengembalian</th></tr></thead>
               <tbody>
                 {tampil.map((s) => {
                   const r = data[s.nama]
@@ -184,8 +250,29 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
                         {r ? (
                           <>
                             <span className="tanda ok">Sudah diambil</span>
-                            <div className="hint" style={{ marginTop: 4 }}>{fmtPendek(r.tgl)} · {r.pengambil}{r.hubungan ? ` (${r.hubungan})` : ''}{r.catatan ? ` · ${r.catatan}` : ''}</div>
-                            {bisaCatat && <button className="btn ghost" type="button" style={{ marginTop: 6 }} disabled={busy} onClick={() => batal(s)}>Batalkan</button>}
+                            <div className="hint" style={{ marginTop: 4 }}>Diambil {fmtPendek(r.tgl)} · {r.pengambil}{r.hubungan ? ` (${r.hubungan})` : ''}</div>
+                            {r.no_hp && <div className="hint">HP/WA: <NoHp hp={r.no_hp} /></div>}
+                            {r.catatan && <div className="hint">{r.catatan}</div>}
+                            <div style={{ marginTop: 6 }}>
+                              {r.tgl_kembali ? (
+                                <>
+                                  <span className="tanda ok">Sudah dikembalikan</span>
+                                  <div className="hint" style={{ marginTop: 4 }}>Dikembalikan {fmtPendek(r.tgl_kembali)}</div>
+                                </>
+                              ) : bukaKembali === s.id ? (
+                                <FormKembali s={s} busy={busy} onSimpan={(t) => simpanKembali(s, t)} onBatal={() => setBukaKembali(null)} />
+                              ) : (
+                                <span className="tanda bad">Belum dikembalikan</span>
+                              )}
+                            </div>
+                            {bisaCatat && bukaKembali !== s.id && (
+                              <div className="acts" style={{ marginTop: 6, flexWrap: 'wrap' }}>
+                                {r.tgl_kembali
+                                  ? <button className="btn ghost" type="button" disabled={busy} onClick={() => batalKembali(s)}>Batalkan pengembalian</button>
+                                  : <button className="btn ghost" type="button" onClick={() => setBukaKembali(s.id)}>Catat pengembalian</button>}
+                                <button className="btn ghost" type="button" disabled={busy} onClick={() => batal(s)}>Batalkan pengambilan</button>
+                              </div>
+                            )}
                           </>
                         ) : buka === s.id ? (
                           <FormAmbil s={s} busy={busy} onSimpan={(f) => simpan(s, f)} onBatal={() => setBuka(null)} />
@@ -207,13 +294,17 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
           {/* Versi cetak: kolom tanda tangan pengambil untuk ditandatangani langsung */}
           <div className="tw printonly">
             <table>
-              <thead><tr><th>No</th><th>Nama siswa</th><th>Tanggal</th><th>Pengambil</th><th>Hubungan</th><th style={{ width: '22%' }}>Tanda tangan</th></tr></thead>
+              <thead>
+                <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama siswa</th><th rowSpan={2}>Pengambil</th><th rowSpan={2}>No. HP/WA</th><th colSpan={2}>Pengambilan</th><th colSpan={2}>Pengembalian</th></tr>
+                <tr><th>Tanggal</th><th style={{ width: '12%' }}>TTD</th><th>Tanggal</th><th style={{ width: '12%' }}>TTD</th></tr>
+              </thead>
               <tbody>
                 {murid.map((s, i) => {
                   const r = data[s.nama]
                   return (
                     <tr key={s.id} style={{ height: 34 }}>
-                      <td>{i + 1}</td><td>{s.nama}</td><td>{r ? fmtPendek(r.tgl) : ''}</td><td>{r?.pengambil || ''}</td><td>{r?.hubungan || ''}</td><td></td>
+                      <td>{i + 1}</td><td>{s.nama}</td><td>{r ? `${r.pengambil}${r.hubungan ? ` (${r.hubungan})` : ''}` : ''}</td><td>{r?.no_hp || ''}</td>
+                      <td>{r ? fmtPendek(r.tgl) : ''}</td><td></td><td>{r?.tgl_kembali ? fmtPendek(r.tgl_kembali) : ''}</td><td></td>
                     </tr>
                   )
                 })}
