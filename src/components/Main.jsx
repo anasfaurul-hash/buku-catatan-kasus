@@ -10,11 +10,12 @@ import KehadiranAmalan from './KehadiranAmalan'
 import DataSiswa from './DataSiswa'
 import BukuInduk from './BukuInduk'
 import GuruView from './GuruView'
+import PengambilanRaport from './PengambilanRaport'
 import PengaturanTtd from './TtdStempel'
 import PengaturanLibur from './PengaturanLibur'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-13 · menu-kiri-atas'
+const APP_VERSION = '2026-12-15 · pengambilan-raport'
 
 const TREE_SEKPIM = [
   { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
@@ -26,6 +27,7 @@ const TREE_SEKPIM = [
       { id: 'khulasoh', label: 'Rekap kehadiran Khulasoh / Waqiah' },
     ],
   },
+  { label: 'Layanan', ikon: '🗂️', anak: [{ id: 'raport', label: 'Pengambilan raport' }] },
   {
     label: 'Seting', ikon: '⚙️',
     anak: [
@@ -99,6 +101,7 @@ export default function Main({ user }) {
         ] : []),
       ],
     },
+    ...(pengelola ? [{ label: 'Layanan', ikon: '🗂️', anak: [{ id: 'raport', label: 'Pengambilan raport' }] }] : []),
     ...(peran === 'wali_kelas' ? [{ id: 'induk', label: 'Buku induk', ikon: '📒' }] : [
       { id: 'siswa', label: 'Data siswa', ikon: '🎓' },
     ]),
@@ -163,6 +166,7 @@ export default function Main({ user }) {
       )}
       {halaman === 'induk' && izin('induk') && <BukuInduk siswa={siswa} kelas={kelas} me={me} reload={reloadSiswa} />}
       {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} kelas={kelasAktif} />}
+      {halaman === 'raport' && izin('raport') && <PengambilanRaport siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} />}
       {halaman === 'ttd' && izin('ttd') && <PengaturanTtd me={me} kelas={kelasAktif} />}
       {halaman === 'libur' && izin('libur') && <PengaturanLibur />}
 

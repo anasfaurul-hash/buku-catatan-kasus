@@ -392,3 +392,6 @@ a{color:var(--accent)}
 .ttd-pad canvas{display:block;width:100%;height:180px;margin-top:10px;border-radius:14px;border:1px dashed var(--muted);background:#fff;touch-action:none;cursor:crosshair}
 @media screen and (max-width:640px){.ttd-stempel{width:20mm;height:20mm}}
 @media print{.ttd-stempel{width:26mm;height:26mm}}
+/* Layanan: pengambilan raport */
+.raport-form{margin-top:4px;min-width:220px}
+.raport-form .row{margin-bottom:8px}
