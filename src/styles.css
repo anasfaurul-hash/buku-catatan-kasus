@@ -437,14 +437,3 @@ a{color:var(--accent)}
 }
 
 .linkubah{border:0;background:none;cursor:pointer;padding:0 4px;font-size:11px;line-height:1}
-
-/* ===== Semua hasil cetak: Arial 12 pt (kop surat tetap ukuran kop) ===== */
-.dokumen,.dokumen .dok-tbl th,.dokumen .dok-tbl td,.dokumen .dok-info td,.dokumen .ttd,.dokumen .dok-judul{font-family:Arial,Helvetica,sans-serif;font-size:12pt}
-@media print{
-  html,body,body *{font-family:Arial,Helvetica,sans-serif!important}
-  body,body *:not(.kop):not(.kop *){font-size:12pt!important}
-  .kop-yayasan{font-size:18pt!important}
-  .kop-nama{font-size:15pt!important}
-  .kop-alamat,.kop-email{font-size:10.5pt!important}
-  h1,h2,h3,.dok-judul,.sheet h2,.stat b{line-height:1.3}
-}
