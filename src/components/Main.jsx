@@ -16,7 +16,7 @@ import PengaturanTtd from './TtdStempel'
 import PengaturanLibur from './PengaturanLibur'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-15 · layanan-ringkas'
+const APP_VERSION = '2026-12-15 · ikon-submenu'
 
 const TREE_SEKPIM = [
   { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
@@ -28,7 +28,7 @@ const TREE_SEKPIM = [
       { id: 'khulasoh', label: 'Rekap kehadiran Khulasoh / Waqiah' },
     ],
   },
-  { label: 'Layanan', ikon: '🗂️', anak: [{ id: 'raport', label: 'Pengambilan raport' }, { id: 'tanggungan', label: 'Tanggungan' }] },
+  { label: 'Layanan', ikon: '🛎️', anak: [{ id: 'raport', label: 'Pengambilan raport' }, { id: 'tanggungan', label: 'Tanggungan' }] },
   {
     label: 'Seting', ikon: '⚙️',
     anak: [
@@ -102,7 +102,7 @@ export default function Main({ user }) {
         ] : []),
       ],
     },
-    ...(pengelola ? [{ label: 'Layanan', ikon: '🗂️', anak: [{ id: 'raport', label: 'Pengambilan raport' }, { id: 'tanggungan', label: 'Tanggungan' }] }] : []),
+    ...(pengelola ? [{ label: 'Layanan', ikon: '🛎️', anak: [{ id: 'raport', label: 'Pengambilan raport' }, { id: 'tanggungan', label: 'Tanggungan' }] }] : []),
     ...(peran === 'wali_kelas' ? [{ id: 'induk', label: 'Buku induk', ikon: '📒' }] : [
       { id: 'siswa', label: 'Data siswa', ikon: '🎓' },
     ]),

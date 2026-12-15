@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
+/** Simbol tiap sub menu (berdasarkan id halaman). */
+const IKON_SUB = {
+  kasus: '📝', mufrodat: '📖', khulasoh: '🕌',
+  raport: '📘', tanggungan: '💳',
+  guru: '👤', ttd: '✍️', libur: '📅',
+}
+
 /** Menu mengambang berbentuk rounded: tombol bulat di pojok, panel meluncur keluar-masuk. */
 export default function Menu({ tree, aktif, onPilih }) {
   const [buka, setBuka] = useState(false)
@@ -32,7 +39,7 @@ export default function Menu({ tree, aktif, onPilih }) {
                 <div className="fm-anak">
                   {it.anak.map((a) => (
                     <button key={a.id} className="fm-item fm-sub" type="button" aria-current={aktif === a.id ? 'page' : undefined} onClick={() => pilih(a.id)}>
-                      {a.label}
+                      <span aria-hidden="true">{a.ikon || IKON_SUB[a.id] || '•'}</span> {a.label}
                     </button>
                   ))}
                 </div>
