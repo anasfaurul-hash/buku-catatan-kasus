@@ -3,6 +3,7 @@ import { sb } from '../supabase'
 import { Kop, TandaTangan } from './Kop'
 import { PilihanTtd } from './TtdStempel'
 import { SEKOLAH } from '../config/sekolah'
+import { cetakHalaman } from '../lib/cetak'
 import { LABEL, fmt, fmtPendek } from '../lib/util'
 
 /**
@@ -124,7 +125,7 @@ export default function DokumenCetak({ dok, onTutup }) {
       <div className="dok-bar noprint">
         <button className="btn ghost" type="button" onClick={onTutup}>← Kembali</button>
         <PilihanTtd />
-        <button className="btn" type="button" onClick={() => window.print()}>Cetak / simpan PDF</button>
+        <button className="btn" type="button" onClick={() => cetakHalaman('dokumen')}>Cetak / simpan PDF</button>
       </div>
       <div className="dokumen">
         <Kop />

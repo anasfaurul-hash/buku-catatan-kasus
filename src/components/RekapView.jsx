@@ -3,6 +3,7 @@ import { sb } from '../supabase'
 import { fmt, urutKelas, bulanIni, geserBulan, labelBulan, labelPeriode, kunciPeriode, jenisUtama } from '../lib/util'
 import { Kop, TandaTangan } from './Kop'
 import { PilihanTtd } from './TtdStempel'
+import { cetakHalaman } from '../lib/cetak'
 import { SEKOLAH } from '../config/sekolah'
 
 const TINGKAT = [['Berat', 'var(--bad)'], ['Sedang', 'var(--warn)'], ['Ringan', 'var(--ok)']]
@@ -120,7 +121,7 @@ export default function RekapView({ kasus, kelas = [], me, user, bulan, setBulan
     : ringkasanUmum
 
   function imprimir() {
-    window.print()
+    cetakHalaman('rekap-kasus')
   }
 
   async function unduh() {

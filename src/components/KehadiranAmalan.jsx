@@ -7,6 +7,7 @@ import { useLibur, tanpaLibur, keteranganLibur } from '../lib/libur'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
 import { PilihanTtd } from './TtdStempel'
+import { cetakHalaman } from '../lib/cetak'
 import { SEKOLAH } from '../config/sekolah'
 
 const STATUS = ['Hadir', 'Izin', 'Sakit', 'Alpa']
@@ -273,7 +274,7 @@ function Rekap({ siswa, kelas, me }) {
         </div>
         {me.peran !== 'sekpim' && (
           <div className="acts" style={{ marginTop: 16 }}>
-            <button className="btn ghost" type="button" onClick={() => window.print()}>Cetak / simpan PDF</button>
+            <button className="btn ghost" type="button" onClick={() => cetakHalaman('rekap-kehadiran')}>Cetak / simpan PDF</button>
             <PilihanTtd />
             <button className="btn ghost" type="button" disabled={!agregat.length} onClick={unduh}>Unduh Excel</button>
           </div>

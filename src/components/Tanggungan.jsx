@@ -4,6 +4,7 @@ import { today, fmtPendek, kelasBoleh, byNama } from '../lib/util'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
 import { PilihanTtd } from './TtdStempel'
+import { cetakHalaman } from '../lib/cetak'
 import { SEKOLAH } from '../config/sekolah'
 
 const BUCKET = 'bukti-tanggungan'
@@ -214,7 +215,7 @@ export default function Tanggungan({ siswa, kelas, me, tahun = [] }) {
           )}
         </div>
         <div className="acts" style={{ marginTop: 16, flexWrap: 'wrap' }}>
-          <button className="btn ghost" type="button" onClick={() => window.print()}>Cetak daftar / PDF</button>
+          <button className="btn ghost" type="button" onClick={() => cetakHalaman('tanggungan')}>Cetak daftar / PDF</button>
           <PilihanTtd />
           <button className="btn ghost" type="button" disabled={!murid.length} onClick={unduh}>Unduh Excel</button>
         </div>
