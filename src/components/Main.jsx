@@ -11,11 +11,12 @@ import DataSiswa from './DataSiswa'
 import BukuInduk from './BukuInduk'
 import GuruView from './GuruView'
 import PengambilanRaport from './PengambilanRaport'
+import Tanggungan from './Tanggungan'
 import PengaturanTtd from './TtdStempel'
 import PengaturanLibur from './PengaturanLibur'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-15 · raport-hp-pengembalian'
+const APP_VERSION = '2026-12-15 · tanggungan'
 
 const TREE_SEKPIM = [
   { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
@@ -27,7 +28,7 @@ const TREE_SEKPIM = [
       { id: 'khulasoh', label: 'Rekap kehadiran Khulasoh / Waqiah' },
     ],
   },
-  { label: 'Layanan', ikon: '🗂️', anak: [{ id: 'raport', label: 'Pengambilan raport' }] },
+  { label: 'Layanan', ikon: '🗂️', anak: [{ id: 'raport', label: 'Pengambilan raport' }, { id: 'tanggungan', label: 'Tanggungan' }] },
   {
     label: 'Seting', ikon: '⚙️',
     anak: [
@@ -101,7 +102,7 @@ export default function Main({ user }) {
         ] : []),
       ],
     },
-    ...(pengelola ? [{ label: 'Layanan', ikon: '🗂️', anak: [{ id: 'raport', label: 'Pengambilan raport' }] }] : []),
+    ...(pengelola ? [{ label: 'Layanan', ikon: '🗂️', anak: [{ id: 'raport', label: 'Pengambilan raport' }, { id: 'tanggungan', label: 'Tanggungan' }] }] : []),
     ...(peran === 'wali_kelas' ? [{ id: 'induk', label: 'Buku induk', ikon: '📒' }] : [
       { id: 'siswa', label: 'Data siswa', ikon: '🎓' },
     ]),
@@ -167,6 +168,7 @@ export default function Main({ user }) {
       {halaman === 'induk' && izin('induk') && <BukuInduk siswa={siswa} kelas={kelas} me={me} reload={reloadSiswa} />}
       {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} kelas={kelasAktif} />}
       {halaman === 'raport' && izin('raport') && <PengambilanRaport siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} />}
+      {halaman === 'tanggungan' && izin('tanggungan') && <Tanggungan siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} />}
       {halaman === 'ttd' && izin('ttd') && <PengaturanTtd me={me} kelas={kelasAktif} />}
       {halaman === 'libur' && izin('libur') && <PengaturanLibur />}
 
