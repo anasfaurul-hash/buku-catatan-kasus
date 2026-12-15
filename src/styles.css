@@ -435,3 +435,5 @@ a{color:var(--accent)}
 .layanan .stat b{font-size:19px}
 .layanan td{padding:6px 4px}
 }
+
+.linkubah{border:0;background:none;cursor:pointer;padding:0 4px;font-size:11px;line-height:1}

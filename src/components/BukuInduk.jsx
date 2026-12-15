@@ -46,6 +46,7 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
     KOLOM.forEach((k) => { f[k] = s[k] ?? '' })
     f.status = s.status || 'Aktif'
     f.nisAsli = s.nis || ''
+    f.hpAsli = s.no_hp_ortu || ''
     setForm(f)
   }
 
@@ -61,6 +62,10 @@ export default function BukuInduk({ siswa, kelas, me, reload }) {
     if (error) {
       setForm({ ...form, err: error.code === '23505' ? 'NIS sudah dipakai siswa lain.' : 'Gagal menyimpan: ' + pesanDb(error) })
       return
+    }
+    // No. HP/WA orang tua ikut diperbarui di catatan Pengambilan raport siswa ini
+    if ((isi.no_hp_ortu || '') !== form.hpAsli) {
+      await sb.from('pengambilan_raport').update({ no_hp: isi.no_hp_ortu }).eq('nama', isi.nama).eq('kelas', isi.kelas)
     }
     setForm(null)
     await reload()

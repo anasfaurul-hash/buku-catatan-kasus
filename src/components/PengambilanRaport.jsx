@@ -43,8 +43,26 @@ function FormKembali({ s, onSimpan, onBatal, busy }) {
   )
 }
 
+/** No. HP/WA orang tua mengacu ke buku induk (siswa.no_hp_ortu); catatan raport lama dipakai bila buku induk kosong. */
+const hpSiswa = (s, r) => s.no_hp_ortu || r?.no_hp || ''
+
+function FormHp({ s, awal, onSimpan, onBatal, busy }) {
+  const [hp, setHp] = useState(awal)
+  return (
+    <div className="raport-form">
+      <label htmlFor={`rp-eh-${s.id}`}>No. HP/WA orang tua</label>
+      <input id={`rp-eh-${s.id}`} type="tel" inputMode="tel" autoFocus placeholder="mis. 0812xxxxxxxx" value={hp} onChange={(e) => setHp(e.target.value)} />
+      <div className="hint" style={{ marginTop: 4 }}>Tersimpan juga di buku induk.</div>
+      <div className="acts" style={{ flexWrap: 'wrap' }}>
+        <button className="btn" type="button" disabled={busy || hp.trim() === awal} onClick={() => onSimpan(hp)}>Simpan</button>
+        <button className="btn ghost" type="button" onClick={onBatal}>Batal</button>
+      </div>
+    </div>
+  )
+}
+
 function FormAmbil({ s, onSimpan, onBatal, busy }) {
-  const [f, setF] = useState({ tgl: today(), pengambil: '', hubungan: 'Ayah', no_hp: '', catatan: '' })
+  const [f, setF] = useState({ tgl: today(), pengambil: '', hubungan: 'Ayah', no_hp: s.no_hp_ortu || '', catatan: '' })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   return (
     <div className="raport-form">
@@ -53,7 +71,7 @@ function FormAmbil({ s, onSimpan, onBatal, busy }) {
           <input id={`rp-n-${s.id}`} autoFocus placeholder="mis. Bpk. Ahmad" value={f.pengambil} onChange={set('pengambil')} /></div>
         <div><label htmlFor={`rp-h-${s.id}`}>Hubungan</label>
           <select id={`rp-h-${s.id}`} value={f.hubungan} onChange={set('hubungan')}>{HUBUNGAN.map((h) => <option key={h}>{h}</option>)}</select></div>
-        <div><label htmlFor={`rp-hp-${s.id}`}>No. HP/WA</label>
+        <div><label htmlFor={`rp-hp-${s.id}`}>No. HP/WA (buku induk)</label>
           <input id={`rp-hp-${s.id}`} type="tel" inputMode="tel" placeholder="mis. 0812xxxxxxxx" value={f.no_hp} onChange={set('no_hp')} /></div>
         <div><label htmlFor={`rp-t-${s.id}`}>Tanggal pengambilan</label>
           <input id={`rp-t-${s.id}`} type="date" value={f.tgl} onChange={set('tgl')} /></div>
@@ -68,7 +86,7 @@ function FormAmbil({ s, onSimpan, onBatal, busy }) {
   )
 }
 
-export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
+export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload }) {
   const bisaCatat = me.peran === 'admin' || me.peran === 'wali_kelas'
   const boleh = me.peran === 'sekpim' || me.peran === 'bk' ? kelas.map((k) => k.nama) : kelasBoleh(kelas, me)
   const daftarTahun = useMemo(() => {
@@ -83,6 +101,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
   const [data, setData] = useState({})
   const [buka, setBuka] = useState(null)
   const [bukaKembali, setBukaKembali] = useState(null)
+  const [bukaHp, setBukaHp] = useState(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -105,7 +124,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
     setErr('')
     setData(Object.fromEntries(rows.map((r) => [r.nama, r])))
   }, [th, smt, kelasAktif])
-  useEffect(() => { muat(); setBuka(null); setBukaKembali(null) }, [muat])
+  useEffect(() => { muat(); setBuka(null); setBukaKembali(null); setBukaHp(null) }, [muat])
 
   async function simpan(s, f) {
     setBusy(true); setMsg('')
@@ -116,12 +135,32 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
     }, { onConflict: 'tahun,semester,kelas,nama' })
     setBusy(false)
     if (error) { setMsg(gagal('menyimpan', error)); return }
-    setMsg(`Raport ${s.nama} tercatat sudah diambil.`); setBuka(null); muat()
+    const hpBaru = f.no_hp.trim()
+    let ket = ''
+    if (hpBaru && hpBaru !== (s.no_hp_ortu || '')) {
+      const { error: eh } = await sb.from('siswa').update({ no_hp_ortu: hpBaru }).eq('id', s.id)
+      ket = eh ? ` (No. HP gagal diperbarui di buku induk: ${eh.message})` : ' No. HP/WA di buku induk ikut diperbarui.'
+      if (!eh && reload) reload()
+    }
+    setMsg(`Raport ${s.nama} tercatat sudah diambil.${ket}`); setBuka(null); muat()
   }
 
   const gagal = (apa, error) => (/no_hp|tgl_kembali/i.test(error.message)
     ? 'Kolom No. HP/WA atau tanggal pengembalian belum ada. Jalankan sql/16-raport-hp-pengembalian.sql sekali di Supabase SQL Editor.'
     : `Gagal ${apa}: ` + error.message)
+
+  /** Ubah No. HP/WA: disimpan ke buku induk dan ke catatan pengambilan raport siswa tsb. */
+  async function simpanHp(s, hp) {
+    setBusy(true); setMsg('')
+    const nilai = hp.trim() || null
+    const { error } = await sb.from('siswa').update({ no_hp_ortu: nilai }).eq('id', s.id)
+    if (error) { setBusy(false); setMsg('Gagal menyimpan No. HP/WA: ' + error.message); return }
+    await sb.from('pengambilan_raport').update({ no_hp: nilai }).eq('nama', s.nama).eq('kelas', s.kelas)
+    setBusy(false)
+    setMsg(`No. HP/WA ${s.nama} diperbarui di buku induk dan pengambilan raport.`); setBukaHp(null)
+    if (reload) await reload()
+    muat()
+  }
 
   async function simpanKembali(s, tgl) {
     setBusy(true); setMsg('')
@@ -173,7 +212,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
       ...murid.map((s, i) => {
         const r = data[s.nama]
         const st = !r ? 'Belum diambil' : r.tgl_kembali ? 'Sudah dikembalikan' : 'Diambil, belum kembali'
-        return [i + 1, s.nama, s.nis || '', st, r ? fmtPendek(r.tgl) : '', r?.pengambil || '', r?.hubungan || '', r?.no_hp || '', r?.tgl_kembali ? fmtPendek(r.tgl_kembali) : '', r?.catatan || '']
+        return [i + 1, s.nama, s.nis || '', st, r ? fmtPendek(r.tgl) : '', r?.pengambil || '', r?.hubungan || '', hpSiswa(s, r), r?.tgl_kembali ? fmtPendek(r.tgl_kembali) : '', r?.catatan || '']
       }),
     ],
     lebar: [6, 34, 14, 22, 18, 26, 14, 18, 18, 24],
@@ -245,13 +284,22 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
                   return (
                     <tr key={s.id}>
                       <td>{murid.indexOf(s) + 1}</td>
-                      <td><div className="nm">{s.nama}</div><div className="nis">NIS {s.nis || '-'}</div></td>
+                      <td>
+                        <div className="nm">{s.nama}</div><div className="nis">NIS {s.nis || '-'}</div>
+                        {bukaHp === s.id ? (
+                          <FormHp s={s} awal={hpSiswa(s, r)} busy={busy} onSimpan={(hp) => simpanHp(s, hp)} onBatal={() => setBukaHp(null)} />
+                        ) : (
+                          <div className="nis" style={{ marginTop: 2 }}>
+                            HP/WA: {hpSiswa(s, r) ? <NoHp hp={hpSiswa(s, r)} /> : '-'}
+                            {bisaCatat && <button type="button" className="linkubah" aria-label={`Ubah No. HP/WA ${s.nama}`} onClick={() => setBukaHp(s.id)}>✏️</button>}
+                          </div>
+                        )}
+                      </td>
                       <td>
                         {r ? (
                           <>
                             <span className="tanda ok">Sudah diambil</span>
                             <div className="hint" style={{ marginTop: 4 }}>Diambil {fmtPendek(r.tgl)} · {r.pengambil}{r.hubungan ? ` (${r.hubungan})` : ''}</div>
-                            {r.no_hp && <div className="hint">HP/WA: <NoHp hp={r.no_hp} /></div>}
                             {r.catatan && <div className="hint">{r.catatan}</div>}
                             <div style={{ marginTop: 6 }}>
                               {r.tgl_kembali ? (
@@ -303,7 +351,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [] }) {
                   const r = data[s.nama]
                   return (
                     <tr key={s.id} style={{ height: 34 }}>
-                      <td>{i + 1}</td><td>{s.nama}</td><td>{r ? `${r.pengambil}${r.hubungan ? ` (${r.hubungan})` : ''}` : ''}</td><td>{r?.no_hp || ''}</td>
+                      <td>{i + 1}</td><td>{s.nama}</td><td>{r ? `${r.pengambil}${r.hubungan ? ` (${r.hubungan})` : ''}` : ''}</td><td>{hpSiswa(s, r)}</td>
                       <td>{r ? fmtPendek(r.tgl) : ''}</td><td></td><td>{r?.tgl_kembali ? fmtPendek(r.tgl_kembali) : ''}</td><td></td>
                     </tr>
                   )
