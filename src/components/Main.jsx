@@ -16,7 +16,7 @@ import PengaturanTtd from './TtdStempel'
 import PengaturanLibur from './PengaturanLibur'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-15 · tanggungan'
+const APP_VERSION = '2026-12-15 · layanan-ringkas'
 
 const TREE_SEKPIM = [
   { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
@@ -167,8 +167,8 @@ export default function Main({ user }) {
       )}
       {halaman === 'induk' && izin('induk') && <BukuInduk siswa={siswa} kelas={kelas} me={me} reload={reloadSiswa} />}
       {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} kelas={kelasAktif} />}
-      {halaman === 'raport' && izin('raport') && <PengambilanRaport siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} />}
-      {halaman === 'tanggungan' && izin('tanggungan') && <Tanggungan siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} />}
+      {halaman === 'raport' && izin('raport') && <div className="layanan"><PengambilanRaport siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} /></div>}
+      {halaman === 'tanggungan' && izin('tanggungan') && <div className="layanan"><Tanggungan siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} /></div>}
       {halaman === 'ttd' && izin('ttd') && <PengaturanTtd me={me} kelas={kelasAktif} />}
       {halaman === 'libur' && izin('libur') && <PengaturanLibur />}
 

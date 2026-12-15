@@ -395,3 +395,43 @@ a{color:var(--accent)}
 /* Layanan: pengambilan raport */
 .raport-form{margin-top:4px;min-width:220px}
 .raport-form .row{margin-bottom:8px}
+
+/* Layanan (Pengambilan raport, Tanggungan): font & tombol lebih ringkas di layar */
+@media screen{
+.layanan{font-size:13.5px}
+.layanan .sheet{padding:16px 18px;border-radius:22px}
+.layanan .sheet h2{font-size:17px;margin-bottom:2px}
+.layanan label{font-size:12px;margin:10px 0 5px}
+.layanan input,.layanan select,.layanan textarea{font-size:13px;padding:8px 11px;border-radius:11px}
+.layanan input[type=file]{padding:6px 8px;font-size:12px}
+.layanan input[type=checkbox]{padding:0}
+.layanan .row{gap:10px}
+.layanan .btn{font-size:13px;padding:8px 16px;margin-top:10px;width:auto}
+.layanan .btn.ghost{font-size:12px;padding:6px 12px}
+.layanan td .btn.ghost{font-size:11.5px;padding:4px 10px}
+.layanan .acts{gap:8px;margin-top:8px;align-items:center}
+.layanan .pill{font-size:12px;padding:6px 12px}
+.layanan .chips{gap:8px;margin:2px 0 10px}
+.layanan .hint{font-size:12px;margin-bottom:6px}
+.layanan .rstats{gap:10px;margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.layanan .stat{padding:10px 12px;border-radius:16px}
+.layanan .stat b{font-size:22px}
+.layanan .stat span{font-size:11.5px}
+.layanan table{font-size:13px}
+.layanan th{font-size:11.5px;padding:6px}
+.layanan td{padding:6px}
+.layanan .nm{font-size:13px}
+.layanan .nis{font-size:11px}
+.layanan .tanda{font-size:11px;padding:1px 8px}
+.layanan .tw{padding:4px 8px;margin-top:10px}
+.layanan .raport-form{min-width:0}
+.layanan .raport-form .row{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:4px}
+.layanan .raport-form label{margin-top:6px}
+}
+@media screen and (max-width:480px){
+.layanan .sheet{padding:14px}
+.layanan .rstats{grid-template-columns:repeat(3,1fr)}
+.layanan .stat{padding:8px 10px}
+.layanan .stat b{font-size:19px}
+.layanan td{padding:6px 4px}
+}
