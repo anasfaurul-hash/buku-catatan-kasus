@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { byNama } from '../lib/util'
 import { sb } from '../supabase'
 import { unduhXlsx } from '../lib/xlsxOut'
 import { KepalaCetak, TandaTangan } from './Kop'
@@ -13,9 +14,19 @@ export function semesterSebelum(th, smt) {
   return { tahun: m ? `${+m[1] - 1}/${+m[2] - 1}` : th, semester: 'Genap' }
 }
 
-/** Tab "Raport semester sebelumnya": cukup status Kembali / Belum per siswa. */
-export default function RaportSebelumnya({ th, smt, kelasAktif, murid, me, bisaCatat }) {
-  const lalu = semesterSebelum(th, smt)
+/** Tab "Raport semester sebelumnya": cukup status Kembali / Belum per siswa, dengan tahun & semester sendiri. */
+export default function RaportSebelumnya({ siswa, boleh, daftarTahun, thAwal, smtAwal, me, bisaCatat }) {
+  const awal = semesterSebelum(thAwal, smtAwal)
+  const [th, setTh] = useState(awal.tahun)
+  const [smt, setSmt] = useState(awal.semester)
+  const [kl, setKl] = useState('')
+  const [diubah, setDiubah] = useState(false)
+  // Selama belum diubah sendiri, ikut menyesuaikan saat tahun pelajaran aktif termuat
+  useEffect(() => { if (!diubah) { setTh(awal.tahun); setSmt(awal.semester) } }, [awal.tahun, awal.semester, diubah])
+  const lalu = { tahun: th, semester: smt }
+  const kelasAktif = boleh.includes(kl) ? kl : boleh[0] || ''
+  const murid = useMemo(() => siswa.filter((s) => s.kelas === kelasAktif).sort(byNama), [siswa, kelasAktif])
+  const tahunPilihan = useMemo(() => [...new Set([...daftarTahun, awal.tahun, th])].sort().reverse(), [daftarTahun, awal.tahun, th])
   const [data, setData] = useState({})
   const [saring, setSaring] = useState('semua')
   const [cari, setCari] = useState('')
@@ -92,12 +103,28 @@ export default function RaportSebelumnya({ th, smt, kelasAktif, murid, me, bisaC
     <>
       <section className="sheet noprint">
         <h2>Raport semester sebelumnya</h2>
-        <p className="hint">Raport Semester <b>{lalu.semester} {lalu.tahun}</b> (sebelum Semester {smt} {th}). Ganti tahun/semester di atas untuk melihat periode lain.</p>
-        <div className="acts" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+        <div className="row">
+          <div>
+            <label htmlFor="rlTh">Tahun pelajaran raport</label>
+            <select id="rlTh" value={th} onChange={(e) => { setTh(e.target.value); setDiubah(true) }}>{tahunPilihan.map((t) => <option key={t}>{t}</option>)}</select>
+          </div>
+          <div>
+            <label htmlFor="rlSmt">Semester raport</label>
+            <select id="rlSmt" value={smt} onChange={(e) => { setSmt(e.target.value); setDiubah(true) }}><option>Ganjil</option><option>Genap</option></select>
+          </div>
+          {boleh.length > 1 && (
+            <div>
+              <label htmlFor="rlKelas">Kelas</label>
+              <select id="rlKelas" value={kelasAktif} onChange={(e) => setKl(e.target.value)}>{boleh.map((k) => <option key={k}>{k}</option>)}</select>
+            </div>
+          )}
+        </div>
+        <div className="acts" style={{ marginTop: 16, flexWrap: 'wrap' }}>
           <button className="btn ghost" type="button" onClick={() => cetakHalaman('raport-semester-sebelumnya')}>Cetak daftar / PDF</button>
           <PilihanTtd />
           <button className="btn ghost" type="button" disabled={!murid.length} onClick={unduh}>Unduh Excel</button>
         </div>
+        {!bisaCatat && <p className="hint" style={{ marginTop: 10 }}>Anda dapat melihat daftar ini. Pencatatan dilakukan oleh wali kelas atau Admin.</p>}
       </section>
 
       <KepalaCetak judul="Pengembalian Raport Semester Sebelumnya" sub={sub} pencetak={me.nama || 'guru'} />
