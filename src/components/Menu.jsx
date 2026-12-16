@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 /** Simbol tiap sub menu (berdasarkan id halaman). */
 const IKON_SUB = {
   kasus: '📝', mufrodat: '📖', khulasoh: '🕌',
-  raport: '📘', tanggungan: '💳',
+  raport: '📘', tanggungan: '💳', kartu: '🪪',
   guru: '👤', ttd: '✍️', libur: '📅',
 }
 
