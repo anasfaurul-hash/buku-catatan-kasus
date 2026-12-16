@@ -17,6 +17,9 @@ create table if not exists public.raport_semester_lalu (
   updated_at  timestamptz not null default now(),
   unique (tahun, semester, kelas, nama)
 );
+-- Keterangan opsional (aman bila tabel sudah dibuat sebelumnya)
+alter table public.raport_semester_lalu add column if not exists keterangan text;
+
 create index if not exists raport_semester_lalu_idx on public.raport_semester_lalu (tahun, semester, kelas);
 
 alter table public.raport_semester_lalu enable row level security;

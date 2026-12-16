@@ -22,6 +22,7 @@ export default function RaportSebelumnya({ th, smt, kelasAktif, murid, me, bisaC
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState('')
+  const [ket, setKet] = useState({}) // isian keterangan yang sedang diketik
 
   const pesanTabel = 'Tabel raport semester sebelumnya belum ada. Jalankan sql/19-raport-semester-lalu.sql sekali di Supabase SQL Editor.'
 
@@ -32,20 +33,42 @@ export default function RaportSebelumnya({ th, smt, kelasAktif, murid, me, bisaC
     if (error) { setErr(/raport_semester_lalu|schema cache/i.test(error.message) ? pesanTabel : 'Gagal memuat: ' + error.message); setData({}); return }
     setErr('')
     setData(Object.fromEntries(rows.map((r) => [r.nama, r])))
+    setKet({})
   }, [lalu.tahun, lalu.semester, kelasAktif])
   useEffect(() => { muat() }, [muat])
 
   const kembali = (s) => !!data[s.nama]?.sudah
 
-  async function setStatus(s, v) {
-    if (kembali(s) === v && data[s.nama]) return
-    const baris = { tahun: lalu.tahun, semester: lalu.semester, kelas: kelasAktif, nama: s.nama, nis: s.nis || null, sudah: v, updated_at: new Date().toISOString() }
+  async function simpan(s, ubah) {
+    const lama = data[s.nama]
+    const baris = {
+      tahun: lalu.tahun, semester: lalu.semester, kelas: kelasAktif, nama: s.nama, nis: s.nis || null,
+      sudah: lama?.sudah ?? false, keterangan: lama?.keterangan ?? null, ...ubah, updated_at: new Date().toISOString(),
+    }
     setBusy(s.id); setMsg('')
     const { error } = await sb.from('raport_semester_lalu').upsert(baris, { onConflict: 'tahun,semester,kelas,nama' })
     setBusy('')
-    if (error) { setMsg(/raport_semester_lalu|schema cache/i.test(error.message) ? pesanTabel : 'Gagal menyimpan: ' + error.message); return }
+    if (error) {
+      setMsg(/keterangan/i.test(error.message)
+        ? 'Kolom keterangan belum ada. Jalankan ulang sql/19-raport-semester-lalu.sql di Supabase SQL Editor.'
+        : /raport_semester_lalu|schema cache/i.test(error.message) ? pesanTabel : 'Gagal menyimpan: ' + error.message)
+      return false
+    }
     setData((d) => ({ ...d, [s.nama]: { ...d[s.nama], ...baris } }))
-    setMsg(`${s.nama}: ${v ? 'Kembali' : 'Belum'}.`)
+    return true
+  }
+
+  async function setStatus(s, v) {
+    if (kembali(s) === v && data[s.nama]) return
+    if (await simpan(s, { sudah: v })) setMsg(`${s.nama}: ${v ? 'Kembali' : 'Belum'}.`)
+  }
+
+  async function simpanKet(s) {
+    if (!(s.nama in ket)) return
+    const v = ket[s.nama].trim() || null
+    const buang = () => setKet(({ [s.nama]: _, ...r }) => r)
+    if (v === (data[s.nama]?.keterangan ?? null)) { buang(); return }
+    if (await simpan(s, { keterangan: v })) { buang(); setMsg(`Keterangan ${s.nama} disimpan.`) }
   }
 
   const nKembali = murid.filter(kembali).length
@@ -59,10 +82,10 @@ export default function RaportSebelumnya({ th, smt, kelasAktif, murid, me, bisaC
     baris: [
       ['Pengembalian Raport Semester Sebelumnya', sub], [],
       ['Kembali', nKembali], ['Belum', nBelum], [],
-      ['No', 'Nama', 'NIS', 'Status'],
-      ...murid.map((s, i) => [i + 1, s.nama, s.nis || '', kembali(s) ? 'Kembali' : 'Belum']),
+      ['No', 'Nama', 'NIS', 'Status', 'Keterangan'],
+      ...murid.map((s, i) => [i + 1, s.nama, s.nis || '', kembali(s) ? 'Kembali' : 'Belum', data[s.nama]?.keterangan || '']),
     ],
-    lebar: [6, 34, 14, 12],
+    lebar: [6, 34, 14, 12, 36],
   }])
 
   return (
@@ -102,7 +125,7 @@ export default function RaportSebelumnya({ th, smt, kelasAktif, murid, me, bisaC
         {!murid.length ? <div className="empty">Belum ada siswa di kelas {kelasAktif}.</div> : (<>
           <div className="tw noprint">
             <table>
-              <thead><tr><th>No</th><th>Siswa</th><th>Status</th></tr></thead>
+              <thead><tr><th>No</th><th>Siswa</th><th>Status</th><th>Keterangan (opsional)</th></tr></thead>
               <tbody>
                 {tampil.map((s) => {
                   const ok = kembali(s)
@@ -118,6 +141,13 @@ export default function RaportSebelumnya({ th, smt, kelasAktif, murid, me, bisaC
                           </div>
                         ) : <span className={`tanda ${ok ? 'ok' : 'bad'}`}>{ok ? 'Kembali' : 'Belum'}</span>}
                       </td>
+                      <td>
+                        {bisaCatat ? (
+                          <input aria-label={`Keterangan ${s.nama}`} placeholder="—" value={s.nama in ket ? ket[s.nama] : data[s.nama]?.keterangan || ''}
+                            onChange={(e) => setKet((p) => ({ ...p, [s.nama]: e.target.value }))}
+                            onBlur={() => simpanKet(s)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+                        ) : <span className="hint">{data[s.nama]?.keterangan || ''}</span>}
+                      </td>
                     </tr>
                   )
                 })}
@@ -128,10 +158,10 @@ export default function RaportSebelumnya({ th, smt, kelasAktif, murid, me, bisaC
 
           <div className="tw printonly">
             <table>
-              <thead><tr><th>No</th><th>Nama siswa</th><th>NIS</th><th>Status</th></tr></thead>
+              <thead><tr><th>No</th><th>Nama siswa</th><th>NIS</th><th>Status</th><th>Keterangan</th></tr></thead>
               <tbody>
                 {murid.map((s, i) => (
-                  <tr key={s.id}><td>{i + 1}</td><td>{s.nama}</td><td>{s.nis || ''}</td><td>{kembali(s) ? 'Kembali' : 'Belum'}</td></tr>
+                  <tr key={s.id}><td>{i + 1}</td><td>{s.nama}</td><td>{s.nis || ''}</td><td>{kembali(s) ? 'Kembali' : 'Belum'}</td><td>{data[s.nama]?.keterangan || ''}</td></tr>
                 ))}
               </tbody>
             </table>
