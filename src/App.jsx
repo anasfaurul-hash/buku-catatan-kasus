@@ -4,6 +4,22 @@ import Auth from './components/Auth'
 import Main from './components/Main'
 import Tema from './components/Tema'
 import DokumenCetak from './components/DokumenCetak'
+import StatusJaringan from './components/StatusJaringan'
+
+// Sesi tersimpan di perangkat; dipakai bila token tidak bisa diperbarui karena internet putus/lemah.
+function sesiTersimpan() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (/^sb-.*-auth-token$/.test(k)) {
+        const v = JSON.parse(localStorage.getItem(k))
+        const s = v?.currentSession || v
+        if (s?.user?.id) return s
+      }
+    }
+  } catch (e) {}
+  return null
+}
 
 function Setup() {
   return (
@@ -30,14 +46,21 @@ export default function App() {
 
   useEffect(() => {
     if (!sb) { setSession(null); return }
-    sb.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s))
+    sb.auth.getSession()
+      .then(({ data, error }) => setSession(data.session || (error ? sesiTersimpan() : null)))
+      .catch(() => setSession(sesiTersimpan()))
+    const { data } = sb.auth.onAuthStateChange((e, s) => {
+      // Saat offline, gagal memperbarui token jangan sampai mengeluarkan pengguna.
+      if (!s && e !== 'SIGNED_OUT' && !navigator.onLine) return
+      setSession(s)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
   return (
     <>
     <div className="wrap" hidden={Boolean(dok)}>
+      <StatusJaringan />
       <div className="tema-bar noprint"><Tema /></div>
       {!configured ? <Setup />
         : session === undefined ? <p className="hint">Memuat…</p>

@@ -30,3 +30,12 @@ Alternatif lewat CLI: `npm i -g vercel` lalu `vercel` di folder ini.
 - Kunci anon aman berada di frontend karena data dilindungi Row Level Security di database.
 - Jangan pernah memakai kunci `service_role` di frontend.
 - Format Excel: kolom NIS, Nama, Kelas, JK. Template ada di `public/template-data-siswa.xlsx`.
+
+## Mode offline / internet lemah (PWA)
+
+Aplikasi memakai service worker (`vite-plugin-pwa`):
+- Tampilan aplikasi tersimpan di perangkat setelah dibuka sekali dengan internet, sehingga tetap bisa dibuka saat sinyal lemah atau putus.
+- Data dari Supabase memakai "jaringan dulu": bila jaringan lebih lambat dari 4 detik atau putus, data terakhir yang tersimpan ditampilkan, lalu diperbarui saat jaringan membalas.
+- Saat offline muncul pita pemberitahuan; menyimpan/mengubah data tetap memerlukan internet.
+- Tombol **Keluar** menghapus data tersimpan di perangkat.
+- Di HP, aplikasi bisa dipasang ke layar utama (menu browser → *Tambahkan ke layar utama*).

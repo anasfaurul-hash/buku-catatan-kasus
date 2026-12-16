@@ -17,7 +17,14 @@ import PengaturanTtd from './TtdStempel'
 import PengaturanLibur from './PengaturanLibur'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-16 · raport-tab-terpisah'
+const APP_VERSION = '2026-12-17 · offline'
+
+// Keluar: hapus juga data tersimpan di perangkat agar akun lain tidak melihatnya.
+async function keluar() {
+  try { if ('caches' in window) await caches.delete('data-api') } catch (e) {}
+  try { localStorage.removeItem('profil-guru') } catch (e) {}
+  await sb.auth.signOut()
+}
 
 const TREE_SEKPIM = [
   { id: 'dasbor', label: 'Dasbor', ikon: '🏠' },
@@ -53,7 +60,17 @@ export default function Main({ user }) {
 
   const loadMe = useCallback(async () => {
     const { data, error } = await sb.from('guru').select('*').eq('id', user.id).maybeSingle()
-    gagal('guru', error ? 'Gagal memuat profil guru: ' + error.message : '')
+    if (error) {
+      // Offline/lemah: pakai profil terakhir agar menu & peran tetap benar.
+      let simpan = null
+      try { simpan = JSON.parse(localStorage.getItem('profil-guru')) } catch (e) {}
+      if (simpan?.id === user.id) { setMe(simpan); gagal('guru', ''); return }
+      gagal('guru', 'Gagal memuat profil guru: ' + error.message)
+      setMe({ id: user.id, peran: 'guru', nama: '' })
+      return
+    }
+    gagal('guru', '')
+    if (data) try { localStorage.setItem('profil-guru', JSON.stringify(data)) } catch (e) {}
     setMe(data ?? { id: user.id, peran: 'guru', nama: '' })
   }, [user.id, gagal])
 
@@ -136,7 +153,7 @@ export default function Main({ user }) {
         <p>{fmt(today())}</p>
         <div className="acct" role="status">
           <span>Masuk sebagai <b>{me.nama || user.email}</b> ({LABEL[me.peran] || 'Guru'}).</span>
-          <button className="btn ghost" type="button" onClick={() => sb.auth.signOut()}>Keluar</button>
+          <button className="btn ghost" type="button" onClick={keluar}>Keluar</button>
         </div>
       </header>
 
