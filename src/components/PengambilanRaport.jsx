@@ -6,6 +6,7 @@ import { KepalaCetak, TandaTangan } from './Kop'
 import { PilihanTtd } from './TtdStempel'
 import { cetakHalaman } from '../lib/cetak'
 import { SEKOLAH } from '../config/sekolah'
+import RaportSebelumnya from './RaportSebelumnya'
 
 const HUBUNGAN = ['Ayah', 'Ibu', 'Wali', 'Siswa sendiri', 'Lainnya']
 
@@ -94,6 +95,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
     const s = new Set([...tahun.map((t) => t.nama).filter(Boolean), tahunBawaan()])
     return [...s].sort().reverse()
   }, [tahun])
+  const [tab, setTab] = useState('ambil') // ambil | lalu
   const [th, setTh] = useState(tahun.find((t) => t.aktif)?.nama || tahunBawaan())
   const [smt, setSmt] = useState(semesterBawaan())
   const [kl, setKl] = useState('')
@@ -225,8 +227,13 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
 
   return (
     <>
+      <div className="tabs noprint" role="tablist">
+        {[['ambil', 'Pengambilan raport'], ['lalu', 'Raport semester sebelumnya']].map(([id, l]) => (
+          <button key={id} className="tab" role="tab" type="button" aria-selected={tab === id} onClick={() => { setTab(id); setMsg('') }}>{l}</button>
+        ))}
+      </div>
       <section className="sheet noprint">
-        <h2>Pengambilan raport</h2>
+        {tab === 'ambil' ? <h2>Pengambilan raport</h2> : <h2>Periode</h2>}
         <div className="row">
           <div>
             <label htmlFor="rpTh">Tahun pelajaran</label>
@@ -243,13 +250,19 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
             </div>
           )}
         </div>
-        <div className="acts" style={{ marginTop: 16, flexWrap: 'wrap' }}>
-          <button className="btn ghost" type="button" onClick={() => cetakHalaman('pengambilan-raport')}>Cetak daftar / PDF</button>
-          <PilihanTtd />
-          <button className="btn ghost" type="button" disabled={!murid.length} onClick={unduh}>Unduh Excel</button>
-        </div>
+        {tab === 'ambil' && (
+          <div className="acts" style={{ marginTop: 16, flexWrap: 'wrap' }}>
+            <button className="btn ghost" type="button" onClick={() => cetakHalaman('pengambilan-raport')}>Cetak daftar / PDF</button>
+            <PilihanTtd />
+            <button className="btn ghost" type="button" disabled={!murid.length} onClick={unduh}>Unduh Excel</button>
+          </div>
+        )}
         {!bisaCatat && <p className="hint" style={{ marginTop: 10 }}>Anda dapat melihat daftar ini. Pencatatan dilakukan oleh wali kelas atau Admin.</p>}
       </section>
+
+      {tab === 'lalu' ? (
+        <RaportSebelumnya th={th} smt={smt} kelasAktif={kelasAktif} murid={murid} me={me} bisaCatat={bisaCatat} />
+      ) : (<>
 
       <KepalaCetak judul="Daftar Pengambilan Raport" sub={sub} pencetak={me.nama || 'guru'} />
       {err && <p role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
@@ -366,6 +379,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
       <div className="printonly">
         <TandaTangan kelas={kelasAktif} kolom={[{ jabatan: 'Wali Kelas', nama: me.peran === 'wali_kelas' ? me.nama : '' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
       </div>
+      </>)}
     </>
   )
 }
