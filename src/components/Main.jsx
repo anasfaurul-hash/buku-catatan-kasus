@@ -17,7 +17,7 @@ import PengaturanTtd from './TtdStempel'
 import PengaturanLibur from './PengaturanLibur'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-17 · offline'
+const APP_VERSION = '2026-12-18 · raport-diserahkan-oleh'
 
 // Keluar: hapus juga data tersimpan di perangkat agar akun lain tidak melihatnya.
 async function keluar() {

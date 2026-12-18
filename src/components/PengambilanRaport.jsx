@@ -9,6 +9,10 @@ import { SEKOLAH } from '../config/sekolah'
 import RaportSebelumnya from './RaportSebelumnya'
 
 const HUBUNGAN = ['Ayah', 'Ibu', 'Wali', 'Siswa sendiri', 'Lainnya']
+const PENYERAH = ['Wali kelas', 'BK', 'Sekpim']
+/** Pilihan bawaan "diserahkan oleh" sesuai peran akun yang mencatat. */
+const penyerahBawaan = (peran) => (peran === 'bk' ? 'BK' : peran === 'sekpim' ? 'Sekpim' : 'Wali kelas')
+const keteranganSerah = (r) => (r?.diserahkan_oleh ? `${r.diserahkan_oleh}${r.penyerah ? ` – ${r.penyerah}` : ''}` : '')
 
 /** Tahun pelajaran & semester bawaan: Juli–Desember = Ganjil, Januari–Juni = Genap. */
 const tahunBawaan = () => {
@@ -63,8 +67,8 @@ function FormHp({ s, awal, onSimpan, onBatal, busy }) {
   )
 }
 
-function FormAmbil({ s, onSimpan, onBatal, busy }) {
-  const [f, setF] = useState({ tgl: today(), pengambil: '', hubungan: 'Ayah', no_hp: s.no_hp_ortu || '', catatan: '' })
+function FormAmbil({ s, me, onSimpan, onBatal, busy }) {
+  const [f, setF] = useState({ tgl: today(), pengambil: '', hubungan: 'Ayah', no_hp: s.no_hp_ortu || '', catatan: '', diserahkan_oleh: penyerahBawaan(me.peran) })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   return (
     <div className="raport-form">
@@ -75,6 +79,8 @@ function FormAmbil({ s, onSimpan, onBatal, busy }) {
           <select id={`rp-h-${s.id}`} value={f.hubungan} onChange={set('hubungan')}>{HUBUNGAN.map((h) => <option key={h}>{h}</option>)}</select></div>
         <div><label htmlFor={`rp-hp-${s.id}`}>No. HP/WA (buku induk)</label>
           <input id={`rp-hp-${s.id}`} type="tel" inputMode="tel" placeholder="mis. 0812xxxxxxxx" value={f.no_hp} onChange={set('no_hp')} /></div>
+        <div><label htmlFor={`rp-s-${s.id}`}>Diserahkan oleh</label>
+          <select id={`rp-s-${s.id}`} value={f.diserahkan_oleh} onChange={set('diserahkan_oleh')}>{PENYERAH.map((h) => <option key={h}>{h}</option>)}</select></div>
         <div><label htmlFor={`rp-t-${s.id}`}>Tanggal pengambilan</label>
           <input id={`rp-t-${s.id}`} type="date" value={f.tgl} onChange={set('tgl')} /></div>
         <div><label htmlFor={`rp-c-${s.id}`}>Catatan (opsional)</label>
@@ -89,7 +95,7 @@ function FormAmbil({ s, onSimpan, onBatal, busy }) {
 }
 
 export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload }) {
-  const bisaCatat = me.peran === 'admin' || me.peran === 'wali_kelas'
+  const bisaCatat = ['admin', 'wali_kelas', 'bk', 'sekpim'].includes(me.peran)
   const boleh = me.peran === 'sekpim' || me.peran === 'bk' ? kelas.map((k) => k.nama) : kelasBoleh(kelas, me)
   const daftarTahun = useMemo(() => {
     const s = new Set([...tahun.map((t) => t.nama).filter(Boolean), tahunBawaan()])
@@ -135,6 +141,9 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
       tahun: th, semester: smt, kelas: kelasAktif, nama: s.nama, nis: s.nis || null,
       tgl: f.tgl, pengambil: f.pengambil.trim(), hubungan: f.hubungan, catatan: f.catatan.trim() || null,
       no_hp: f.no_hp.trim() || null,
+      diserahkan_oleh: f.diserahkan_oleh,
+      // Nama penyerah otomatis = akun pencatat bila perannya sama dengan pilihan
+      penyerah: penyerahBawaan(me.peran) === f.diserahkan_oleh && me.nama ? me.nama : null,
     }, { onConflict: 'tahun,semester,kelas,nama' })
     setBusy(false)
     if (error) { setMsg(gagal('menyimpan', error)); return }
@@ -148,7 +157,11 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
     setMsg(`Raport ${s.nama} tercatat sudah diambil.${ket}`); setBuka(null); muat()
   }
 
-  const gagal = (apa, error) => (/no_hp|tgl_kembali/i.test(error.message)
+  const gagal = (apa, error) => (/diserahkan_oleh|penyerah/i.test(error.message)
+    ? 'Kolom "diserahkan oleh" belum ada. Jalankan sql/20-raport-diserahkan-oleh.sql sekali di Supabase SQL Editor.'
+    : /row-level security|violates/i.test(error.message) && (me.peran === 'bk' || me.peran === 'sekpim')
+    ? 'Akun BK/Sekpim belum diizinkan mencatat. Jalankan sql/20-raport-diserahkan-oleh.sql sekali di Supabase SQL Editor.'
+    : /no_hp|tgl_kembali/i.test(error.message)
     ? 'Kolom No. HP/WA atau tanggal pengembalian belum ada. Jalankan sql/16-raport-hp-pengembalian.sql sekali di Supabase SQL Editor.'
     : `Gagal ${apa}: ` + error.message)
 
@@ -193,12 +206,14 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
 
   const nSudah = murid.filter((s) => data[s.nama]).length
   const nKembali = murid.filter((s) => data[s.nama]?.tgl_kembali).length
+  const nSerah = (o) => murid.filter((s) => data[s.nama] && (data[s.nama].diserahkan_oleh || 'Wali kelas') === o).length
   const cocok = (s) => {
     const r = data[s.nama]
     if (saring === 'sudah') return !!r
     if (saring === 'belum') return !r
     if (saring === 'blmkembali') return !!r && !r.tgl_kembali
     if (saring === 'kembali') return !!r?.tgl_kembali
+    if (saring === 'bksekpim') return !!r && ['BK', 'Sekpim'].includes(r.diserahkan_oleh)
     return true
   }
   const tampil = murid.filter((s) => cocok(s)
@@ -210,15 +225,16 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
     baris: [
       ['Daftar Pengambilan Raport', sub], [],
       ['Sudah diambil', nSudah], ['Belum diambil', murid.length - nSudah],
-      ['Sudah dikembalikan', nKembali], ['Belum dikembalikan', nSudah - nKembali], [],
-      ['No', 'Nama', 'NIS', 'Status', 'Tgl pengambilan', 'Pengambil', 'Hubungan', 'No. HP/WA', 'Tgl pengembalian', 'Catatan'],
+      ['Sudah dikembalikan', nKembali], ['Belum dikembalikan', nSudah - nKembali],
+      ['Diserahkan wali kelas', nSerah('Wali kelas')], ['Diserahkan BK', nSerah('BK')], ['Diserahkan Sekpim', nSerah('Sekpim')], [],
+      ['No', 'Nama', 'NIS', 'Status', 'Tgl pengambilan', 'Pengambil', 'Hubungan', 'No. HP/WA', 'Diserahkan oleh', 'Tgl pengembalian', 'Catatan'],
       ...murid.map((s, i) => {
         const r = data[s.nama]
         const st = !r ? 'Belum diambil' : r.tgl_kembali ? 'Sudah dikembalikan' : 'Diambil, belum kembali'
-        return [i + 1, s.nama, s.nis || '', st, r ? fmtPendek(r.tgl) : '', r?.pengambil || '', r?.hubungan || '', hpSiswa(s, r), r?.tgl_kembali ? fmtPendek(r.tgl_kembali) : '', r?.catatan || '']
+        return [i + 1, s.nama, s.nis || '', st, r ? fmtPendek(r.tgl) : '', r?.pengambil || '', r?.hubungan || '', hpSiswa(s, r), keteranganSerah(r), r?.tgl_kembali ? fmtPendek(r.tgl_kembali) : '', r?.catatan || '']
       }),
     ],
-    lebar: [6, 34, 14, 22, 18, 26, 14, 18, 18, 24],
+    lebar: [6, 34, 14, 22, 18, 26, 14, 18, 24, 18, 24],
   }])
 
   if (!boleh.length) {
@@ -234,7 +250,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
       </div>
       {/* Kedua tab tetap terpasang agar pilihan tahun/semester masing-masing tidak hilang saat berpindah tab */}
       <div style={tab === 'lalu' ? undefined : { display: 'none' }}>
-        <RaportSebelumnya siswa={siswa} boleh={boleh} daftarTahun={daftarTahun} thAwal={th} smtAwal={smt} me={me} bisaCatat={bisaCatat} />
+        <RaportSebelumnya siswa={siswa} boleh={boleh} daftarTahun={daftarTahun} thAwal={th} smtAwal={smt} me={me} bisaCatat={me.peran === 'admin' || me.peran === 'wali_kelas'} />
       </div>
       <div style={tab === 'ambil' ? undefined : { display: 'none' }}>
       <section className="sheet noprint">
@@ -260,7 +276,8 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
           <PilihanTtd />
           <button className="btn ghost" type="button" disabled={!murid.length} onClick={unduh}>Unduh Excel</button>
         </div>
-        {!bisaCatat && <p className="hint" style={{ marginTop: 10 }}>Anda dapat melihat daftar ini. Pencatatan dilakukan oleh wali kelas atau Admin.</p>}
+        {!bisaCatat && <p className="hint" style={{ marginTop: 10 }}>Anda dapat melihat daftar ini. Pencatatan dilakukan oleh wali kelas, BK, Sekpim atau Admin.</p>}
+        {(me.peran === 'bk' || me.peran === 'sekpim') && <p className="hint" style={{ marginTop: 10 }}>Catat di sini raport siswa yang diserahkan oleh {me.peran === 'bk' ? 'BK' : 'Sekpim'}; pilihan "Diserahkan oleh" otomatis terisi.</p>}
       </section>
 
 
@@ -274,12 +291,14 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
         <div className="stat"><b>{murid.length - nSudah}</b><span>belum diambil</span></div>
         <div className="stat"><b>{nKembali}</b><span>sudah dikembalikan</span></div>
         <div className="stat"><b>{nSudah - nKembali}</b><span>belum dikembalikan</span></div>
+        <div className="stat"><b>{nSerah('BK')}</b><span>diserahkan BK</span></div>
+        <div className="stat"><b>{nSerah('Sekpim')}</b><span>diserahkan Sekpim</span></div>
       </div>
 
       <section className="sheet">
         <div className="noprint">
           <div className="chips" style={{ flexWrap: 'wrap' }}>
-            {[['semua', `Semua (${murid.length})`], ['sudah', `Sudah diambil (${nSudah})`], ['belum', `Belum diambil (${murid.length - nSudah})`], ['blmkembali', `Belum kembali (${nSudah - nKembali})`], ['kembali', `Sudah kembali (${nKembali})`]].map(([v, l]) => (
+            {[['semua', `Semua (${murid.length})`], ['sudah', `Sudah diambil (${nSudah})`], ['belum', `Belum diambil (${murid.length - nSudah})`], ['blmkembali', `Belum kembali (${nSudah - nKembali})`], ['kembali', `Sudah kembali (${nKembali})`], ['bksekpim', `Diserahkan BK/Sekpim (${nSerah('BK') + nSerah('Sekpim')})`]].map(([v, l]) => (
               <button key={v} type="button" className="pill" aria-pressed={saring === v} onClick={() => setSaring(v)}
                 style={saring === v ? { boxShadow: 'var(--inset)', color: 'var(--accent)' } : undefined}>{l}</button>
             ))}
@@ -314,6 +333,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
                           <>
                             <span className="tanda ok">Sudah diambil</span>
                             <div className="hint" style={{ marginTop: 4 }}>Diambil {fmtPendek(r.tgl)} · {r.pengambil}{r.hubungan ? ` (${r.hubungan})` : ''}</div>
+                            <div className="hint">Diserahkan oleh: <b>{keteranganSerah(r) || 'Wali kelas'}</b></div>
                             {r.catatan && <div className="hint">{r.catatan}</div>}
                             <div style={{ marginTop: 6 }}>
                               {r.tgl_kembali ? (
@@ -337,7 +357,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
                             )}
                           </>
                         ) : buka === s.id ? (
-                          <FormAmbil s={s} busy={busy} onSimpan={(f) => simpan(s, f)} onBatal={() => setBuka(null)} />
+                          <FormAmbil s={s} me={me} busy={busy} onSimpan={(f) => simpan(s, f)} onBatal={() => setBuka(null)} />
                         ) : (
                           <>
                             <span className="tanda bad">Belum diambil</span>
@@ -357,7 +377,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
           <div className="tw printonly">
             <table>
               <thead>
-                <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama siswa</th><th rowSpan={2}>Pengambil</th><th rowSpan={2}>No. HP/WA</th><th colSpan={2}>Pengambilan</th><th colSpan={2}>Pengembalian</th></tr>
+                <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama siswa</th><th rowSpan={2}>Pengambil</th><th rowSpan={2}>No. HP/WA</th><th rowSpan={2}>Diserahkan oleh</th><th colSpan={2}>Pengambilan</th><th colSpan={2}>Pengembalian</th></tr>
                 <tr><th>Tanggal</th><th style={{ width: '12%' }}>TTD</th><th>Tanggal</th><th style={{ width: '12%' }}>TTD</th></tr>
               </thead>
               <tbody>
@@ -365,7 +385,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
                   const r = data[s.nama]
                   return (
                     <tr key={s.id} style={{ height: 34 }}>
-                      <td>{i + 1}</td><td>{s.nama}</td><td>{r ? `${r.pengambil}${r.hubungan ? ` (${r.hubungan})` : ''}` : ''}</td><td>{hpSiswa(s, r)}</td>
+                      <td>{i + 1}</td><td>{s.nama}</td><td>{r ? `${r.pengambil}${r.hubungan ? ` (${r.hubungan})` : ''}` : ''}</td><td>{hpSiswa(s, r)}</td><td>{r ? (r.diserahkan_oleh || 'Wali kelas') : ''}</td>
                       <td>{r ? fmtPendek(r.tgl) : ''}</td><td></td><td>{r?.tgl_kembali ? fmtPendek(r.tgl_kembali) : ''}</td><td></td>
                     </tr>
                   )
