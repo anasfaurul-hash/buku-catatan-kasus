@@ -113,6 +113,8 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
   const [rekapBagian, setRekapBagian] = useState([]) // BK/Sekpim: kelas yang punya siswa bagiannya
   const bisaTugaskan = me.peran === 'admin' || me.peran === 'wali_kelas'
   const peranSaya = me.peran === 'bk' ? 'BK' : me.peran === 'sekpim' ? 'Sekpim' : ''
+  // "Bagian saya": BK/Sekpim = siswa yang ditugaskan kepadanya; wali kelas = siswa yang tidak ditugaskan ke BK/Sekpim
+  const bagianSaya = peranSaya || (me.peran === 'wali_kelas' ? 'Wali kelas' : '')
   const [buka, setBuka] = useState(null)
   const [bukaKembali, setBukaKembali] = useState(null)
   const [bukaHp, setBukaHp] = useState(null)
@@ -252,7 +254,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
     if (saring === 'blmkembali') return !!r && !r.tgl_kembali
     if (saring === 'kembali') return !!r?.tgl_kembali
     if (saring === 'bksekpim') return ['BK', 'Sekpim'].includes(olehSiswa(s))
-    if (saring === 'bagian') return olehSiswa(s) === peranSaya
+    if (saring === 'bagian') return olehSiswa(s) === bagianSaya
     return true
   }
   const tampil = murid.filter((s) => cocok(s)
@@ -316,7 +318,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
           <button className="btn ghost" type="button" disabled={!murid.length} onClick={unduh}>Unduh Excel</button>
         </div>
         {!bisaCatat && <p className="hint" style={{ marginTop: 10 }}>Anda dapat melihat daftar ini. Pencatatan dilakukan oleh wali kelas, BK, Sekpim atau Admin.</p>}
-        {bisaTugaskan && <p className="hint" style={{ marginTop: 10 }}>Tentukan di kolom siswa siapa yang membagikan raport: Wali kelas, BK atau Sekpim. Siswa bagian BK/Sekpim akan muncul di daftar mereka.</p>}
+        {bisaTugaskan && <p className="hint" style={{ marginTop: 10 }}>Tentukan di kolom siswa siapa yang membagikan raport: Wali kelas, BK atau Sekpim. Siswa bagian BK/Sekpim akan muncul di daftar mereka; siswa yang Anda bagikan sendiri tampil di filter "Bagian saya".</p>}
         {peranSaya && (
           <div style={{ marginTop: 10 }}>
             <p className="hint">Siswa yang ditugaskan wali kelas kepada {peranSaya} tampil di filter "Bagian saya". Catat pengambilannya di sini.</p>
@@ -344,6 +346,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
         <div className="stat"><b>{murid.length - nSudah}</b><span>belum diambil</span></div>
         <div className="stat"><b>{nKembali}</b><span>sudah dikembalikan</span></div>
         <div className="stat"><b>{nSudah - nKembali}</b><span>belum dikembalikan</span></div>
+        <div className="stat"><b>{nTugas('Wali kelas')}</b><span>bagian wali kelas ({nSerah('Wali kelas')} sudah)</span></div>
         <div className="stat"><b>{nTugas('BK')}</b><span>bagian BK ({nSerah('BK')} sudah)</span></div>
         <div className="stat"><b>{nTugas('Sekpim')}</b><span>bagian Sekpim ({nSerah('Sekpim')} sudah)</span></div>
       </div>
@@ -351,7 +354,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
       <section className="sheet">
         <div className="noprint">
           <div className="chips" style={{ flexWrap: 'wrap' }}>
-            {[['semua', `Semua (${murid.length})`], ['sudah', `Sudah diambil (${nSudah})`], ['belum', `Belum diambil (${murid.length - nSudah})`], ['blmkembali', `Belum kembali (${nSudah - nKembali})`], ['kembali', `Sudah kembali (${nKembali})`], ['bksekpim', `Bagian BK/Sekpim (${nTugas('BK') + nTugas('Sekpim')})`], ...(peranSaya ? [['bagian', `Bagian saya (${nTugas(peranSaya)})`]] : [])].map(([v, l]) => (
+            {[['semua', `Semua (${murid.length})`], ['sudah', `Sudah diambil (${nSudah})`], ['belum', `Belum diambil (${murid.length - nSudah})`], ['blmkembali', `Belum kembali (${nSudah - nKembali})`], ['kembali', `Sudah kembali (${nKembali})`], ['bksekpim', `Bagian BK/Sekpim (${nTugas('BK') + nTugas('Sekpim')})`], ...(bagianSaya ? [['bagian', `Bagian saya (${nTugas(bagianSaya)})`]] : [])].map(([v, l]) => (
               <button key={v} type="button" className="pill" aria-pressed={saring === v} onClick={() => setSaring(v)}
                 style={saring === v ? { boxShadow: 'var(--inset)', color: 'var(--accent)' } : undefined}>{l}</button>
             ))}
