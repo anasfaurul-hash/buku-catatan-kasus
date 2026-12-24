@@ -268,7 +268,13 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
   }
   const tampil = murid.filter((s) => cocok(s)
     && (!cari.trim() || s.nama.toLowerCase().includes(cari.trim().toLowerCase())))
-  const sub = `Tahun Pelajaran ${th} · Semester ${smt} · Kelas ${kelasAktif}`
+  // Cetak/Excel mengikuti filter aktif (mis. "Bagian saya"), diurutkan abjad dan dinomori ulang 1, 2, 3…
+  const cetakList = [...tampil].sort(byNama)
+  const labelSaring = { sudah: 'Sudah diambil', belum: 'Belum diambil', blmkembali: 'Belum dikembalikan', kembali: 'Sudah dikembalikan', bksekpim: 'Bagian BK/Sekpim', tanggungan: 'Belum lunas tanggungan', bagian: `Bagian ${bagianSaya}` }[saring]
+  const sub = `Tahun Pelajaran ${th} · Semester ${smt} · Kelas ${kelasAktif}${labelSaring ? ` · ${labelSaring}` : ''}`
+  const ttdPencetak = saring === 'bagian' && peranSaya
+    ? { jabatan: peranSaya === 'BK' ? 'Guru BK' : 'Sekpim', nama: me.nama || '' }
+    : { jabatan: 'Wali Kelas', nama: me.peran === 'wali_kelas' ? me.nama : '' }
 
   const unduh = () => unduhXlsx(`pengambilan-raport-${th.replace('/', '-')}-${smt}-${kelasAktif}.xlsx`, [{
     judul: 'Pengambilan Raport',
@@ -278,7 +284,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
       ['Sudah dikembalikan', nKembali], ['Belum dikembalikan', nSudah - nKembali],
       ...(tang ? [['Belum lunas tanggungan', nBelumLunas]] : []), ['Bagian wali kelas', nTugas('Wali kelas')], ['Bagian BK', nTugas('BK')], ['Bagian Sekpim', nTugas('Sekpim')], [],
       ['No', 'Nama', 'NIS', 'Status', 'Tgl pengambilan', 'Pengambil', 'Hubungan', 'No. HP/WA', 'Diserahkan oleh', 'Tgl pengembalian', 'Catatan', 'Tanggungan'],
-      ...murid.map((s, i) => {
+      ...cetakList.map((s, i) => {
         const r = data[s.nama]
         const st = !r ? 'Belum diambil' : r.tgl_kembali ? 'Sudah dikembalikan' : 'Diambil, belum kembali'
         return [i + 1, s.nama, s.nis || '', st, r ? fmtPendek(r.tgl) : '', r?.pengambil || '', r?.hubungan || '', hpSiswa(s, r), r ? keteranganSerah(r) : olehSiswa(s), r?.tgl_kembali ? fmtPendek(r.tgl_kembali) : '', r?.catatan || '', !tang ? '' : belumLunas(s) ? `Belum lunas${ketTang(s) ? ` – ${ketTang(s)}` : ''}` : 'Lunas']
@@ -378,11 +384,11 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
             <table>
               <thead><tr><th>No</th><th>Siswa</th><th>Pengambilan &amp; pengembalian</th></tr></thead>
               <tbody>
-                {tampil.map((s) => {
+                {cetakList.map((s, no) => {
                   const r = data[s.nama]
                   return (
                     <tr key={s.id}>
-                      <td>{murid.indexOf(s) + 1}</td>
+                      <td>{no + 1}</td>
                       <td>
                         <div className="nm">{s.nama}</div><div className="nis">NIS {s.nis || '-'}</div>
                         {belumLunas(s) && (
@@ -465,7 +471,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
                 <tr><th>Tanggal</th><th style={{ width: '12%' }}>TTD</th><th>Tanggal</th><th style={{ width: '12%' }}>TTD</th></tr>
               </thead>
               <tbody>
-                {murid.map((s, i) => {
+                {cetakList.map((s, i) => {
                   const r = data[s.nama]
                   return (
                     <tr key={s.id} style={{ height: 34 }}>
@@ -476,13 +482,13 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
                 })}
               </tbody>
             </table>
-            {tang && nBelumLunas > 0 && <p className="hint" style={{ marginTop: 4 }}>* Belum lunas tanggungan</p>}
+            {tang && cetakList.some(belumLunas) && <p className="hint" style={{ marginTop: 4 }}>* Belum lunas tanggungan</p>}
           </div>
         </>)}
       </section>
 
       <div className="printonly">
-        <TandaTangan kelas={kelasAktif} kolom={[{ jabatan: 'Wali Kelas', nama: me.peran === 'wali_kelas' ? me.nama : '' }, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
+        <TandaTangan kelas={kelasAktif} kolom={[ttdPencetak, { jabatan: 'Kepala Madrasah', nama: SEKOLAH.kepala }]} />
       </div>
       </div>
     </>
