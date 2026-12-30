@@ -9,11 +9,17 @@ import { SEKOLAH } from '../config/sekolah'
 
 /** "85,5" / "85.5" → 85.5; kosong → null; bukan angka → NaN */
 const keAngka = (v) => {
-  const t = String(v ?? '').trim().replace(',', '.')
+  if (typeof v === 'number') return Number.isFinite(v) ? v : NaN
+  let t = String(v ?? '').trim().replace(/\s/g, '')
+  if (t.includes(',') && t.includes('.')) t = t.replace(/\./g, '').replace(',', '.') // 1.234,5
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '') // 1.050 = seribu lima puluh
+  else t = t.replace(',', '.')
   if (!t) return null
   const n = Number(t)
   return Number.isFinite(n) ? n : NaN
 }
+const nk = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '')
+const normNama = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 const fmt = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('id-ID', { maximumFractionDigits: 2 }))
 
 /** Tab "Nilai raport & rangking": jumlah nilai, rata-rata, rangking otomatis per kelas, dengan tahun & semester sendiri. */
@@ -98,18 +104,92 @@ export default function NilaiRangking({ siswa, boleh, daftarTahun, thAwal, smtAw
   const labelDasar = dasar === 'jumlah' ? 'jumlah nilai' : 'rata-rata'
   const sub = `Tahun Pelajaran ${th} · Semester ${smt} · Kelas ${kelasAktif}`
 
+  // Lembar "Nilai" diawali baris judul kolom agar file hasil unduhan bisa langsung diisi lalu diimpor kembali
   const unduh = () => unduhXlsx(`nilai-rangking-${th.replace('/', '-')}-${smt}-${kelasAktif}.xlsx`, [{
-    judul: 'Nilai & Rangking',
+    judul: 'Nilai',
     baris: [
-      ['Nilai Raport dan Rangking', sub], [`Rangking berdasarkan ${labelDasar}`], [],
-      ['No', 'Nama', 'NIS', 'Jumlah nilai', 'Rata-rata', 'Rangking', 'Keterangan'],
+      ['No', 'NIS', 'Nama', 'Jumlah nilai', 'Rata-rata', 'Keterangan', 'Rangking'],
       ...cetakList.map((s, i) => {
         const r = data[s.nama]
-        return [i + 1, s.nama, s.nis || '', r?.jumlah != null ? Number(r.jumlah) : '', r?.rata != null ? Number(r.rata) : '', rangking[s.nama] ?? '', r?.keterangan || '']
+        return [i + 1, s.nis || '', s.nama, r?.jumlah != null ? Number(r.jumlah) : '', r?.rata != null ? Number(r.rata) : '', r?.keterangan || '', rangking[s.nama] ?? '']
       }),
     ],
-    lebar: [6, 34, 14, 14, 12, 10, 30],
+    lebar: [6, 14, 34, 14, 12, 30, 10],
+  }, {
+    judul: 'Info',
+    baris: [
+      ['Nilai Raport dan Rangking'], ['Tahun pelajaran', th], ['Semester', smt], ['Kelas', kelasAktif],
+      ['Rangking berdasarkan', labelDasar], ['Nilai terisi', `${nIsi} dari ${murid.length} siswa`], [],
+      ['Cara impor: isi kolom Jumlah nilai, Rata-rata dan Keterangan di lembar "Nilai", lalu pilih Impor Excel di tab ini.'],
+      ['Siswa dicocokkan menurut NIS, lalu nama. Sel kosong tidak mengubah nilai yang sudah ada. Kolom Rangking dihitung otomatis.'],
+    ],
+    lebar: [24, 60],
   }])
+
+  async function impor(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setMsg(''); setBusy('impor')
+    try {
+      const XLSX = await import('xlsx')
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' })
+      const nama1 = wb.SheetNames.find((n) => nk(n) === 'nilai') || wb.SheetNames[0]
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[nama1], { header: 1, defval: '', raw: true })
+      // Cari baris judul kolom (berisi "Nama")
+      const iHead = aoa.findIndex((r) => r.some((c) => ['nama', 'namasiswa', 'namalengkap'].includes(nk(c))))
+      if (iHead < 0) throw new Error('kolom Nama tidak ditemukan. Gunakan file dari tombol Unduh Excel / template.')
+      const head = aoa[iHead].map(nk)
+      const col = (...alias) => head.findIndex((h) => alias.includes(h))
+      const c = {
+        nis: col('nis', 'nisn', 'noinduk'), nama: col('nama', 'namasiswa', 'namalengkap'),
+        jumlah: col('jumlahnilai', 'jumlah', 'total', 'totalnilai'), rata: col('ratarata', 'rata', 'nilairatarata', 'rerata'),
+        ket: col('keterangan', 'ket', 'catatan'),
+      }
+      if (c.jumlah < 0 && c.rata < 0) throw new Error('kolom "Jumlah nilai" atau "Rata-rata" tidak ditemukan.')
+      const perNis = new Map(murid.filter((s) => s.nis).map((s) => [String(s.nis).trim(), s]))
+      const perNama = new Map(murid.map((s) => [normNama(s.nama), s]))
+      const baris = []; const tidakCocok = []; const salah = []; const sudah = new Set()
+      for (const r of aoa.slice(iHead + 1)) {
+        const nis = c.nis >= 0 ? String(r[c.nis] ?? '').trim() : ''
+        const nm = String(r[c.nama] ?? '').trim()
+        if (!nis && !nm) continue
+        const s = (nis && perNis.get(nis)) || perNama.get(normNama(nm))
+        if (!s) { tidakCocok.push(nm || nis); continue }
+        const ubah = {}
+        for (const k of ['jumlah', 'rata']) {
+          if (c[k] < 0) continue
+          const v = keAngka(r[c[k]])
+          if (v == null) continue
+          if (Number.isNaN(v)) { salah.push(`${s.nama} (${k === 'jumlah' ? 'jumlah nilai' : 'rata-rata'})`); continue }
+          ubah[k] = v
+        }
+        if (c.ket >= 0 && String(r[c.ket] ?? '').trim()) ubah.keterangan = String(r[c.ket]).trim()
+        if (!Object.keys(ubah).length || sudah.has(s.nama)) continue
+        sudah.add(s.nama)
+        const lama = data[s.nama]
+        baris.push({
+          tahun: th, semester: smt, kelas: kelasAktif, nama: s.nama, nis: s.nis || null,
+          jumlah: lama?.jumlah ?? null, rata: lama?.rata ?? null, keterangan: lama?.keterangan ?? null,
+          ...ubah, updated_at: new Date().toISOString(),
+        })
+      }
+      if (!baris.length) {
+        setMsg(`Tidak ada nilai yang bisa diimpor.${tidakCocok.length ? ` Nama tidak ditemukan di kelas ${kelasAktif}: ${tidakCocok.join(', ')}.` : ''}${salah.length ? ` Bukan angka: ${salah.join(', ')}.` : ''}`)
+        return
+      }
+      const ok = window.confirm(`Impor nilai ${baris.length} siswa ke kelas ${kelasAktif}, Semester ${smt} ${th}?`
+        + (tidakCocok.length ? `\n\n${tidakCocok.length} nama tidak ditemukan dan dilewati: ${tidakCocok.slice(0, 10).join(', ')}${tidakCocok.length > 10 ? '…' : ''}` : '')
+        + (salah.length ? `\n\nBukan angka (dilewati): ${salah.slice(0, 10).join(', ')}` : ''))
+      if (!ok) return
+      const { error } = await sb.from('nilai_raport').upsert(baris, { onConflict: 'tahun,semester,kelas,nama' })
+      if (error) { setMsg(/nilai_raport|schema cache/i.test(error.message) ? pesanTabel : 'Gagal mengimpor: ' + error.message); return }
+      await muat()
+      setMsg(`Berhasil mengimpor nilai ${baris.length} siswa.${tidakCocok.length ? ` ${tidakCocok.length} nama tidak ditemukan: ${tidakCocok.join(', ')}.` : ''}${salah.length ? ` Bukan angka: ${salah.join(', ')}.` : ''}`)
+    } catch (ex) {
+      setMsg('Gagal membaca file: ' + (ex?.message || ex))
+    } finally { setBusy('') }
+  }
 
   const Isian = ({ s, kolom, angka }) => {
     const key = `${s.nama}|${kolom}`
@@ -155,10 +235,16 @@ export default function NilaiRangking({ siswa, boleh, daftarTahun, thAwal, smtAw
         <div className="acts" style={{ marginTop: 16, flexWrap: 'wrap' }}>
           <button className="btn ghost" type="button" onClick={() => cetakHalaman('nilai-rangking')}>Cetak daftar / PDF</button>
           <PilihanTtd />
-          <button className="btn ghost" type="button" disabled={!murid.length} onClick={unduh}>Unduh Excel</button>
+          <button className="btn ghost" type="button" disabled={!murid.length} onClick={unduh}>Unduh Excel / template</button>
+          {bisaCatat && (
+            <label className="btn ghost" style={{ margin: 0, cursor: busy === 'impor' || !murid.length ? 'default' : 'pointer', opacity: busy === 'impor' || !murid.length ? 0.6 : 1 }}>
+              {busy === 'impor' ? 'Mengimpor…' : 'Impor Excel'}
+              <input type="file" accept=".xlsx,.xls,.csv" hidden disabled={busy === 'impor' || !murid.length || !!err} onChange={impor} />
+            </label>
+          )}
         </div>
         {bisaCatat
-          ? <p className="hint" style={{ marginTop: 10 }}>Isi jumlah nilai dan rata-rata tiap siswa; tersimpan otomatis saat pindah kolom atau Enter. Rangking dihitung otomatis (nilai sama = rangking sama).</p>
+          ? <p className="hint" style={{ marginTop: 10 }}>Isi jumlah nilai dan rata-rata tiap siswa; tersimpan otomatis saat pindah kolom atau Enter. Rangking dihitung otomatis (nilai sama = rangking sama). Untuk mengisi sekaligus: Unduh Excel / template, isi nilainya, lalu Impor Excel.</p>
           : <p className="hint" style={{ marginTop: 10 }}>Anda dapat melihat daftar ini. Pengisian dilakukan oleh wali kelas atau Admin.</p>}
       </section>
 
