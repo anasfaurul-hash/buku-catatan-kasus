@@ -7,6 +7,7 @@ import { PilihanTtd } from './TtdStempel'
 import { cetakHalaman } from '../lib/cetak'
 import { SEKOLAH } from '../config/sekolah'
 import RaportSebelumnya from './RaportSebelumnya'
+import NilaiRangking from './NilaiRangking'
 
 const HUBUNGAN = ['Ayah', 'Ibu', 'Wali', 'Siswa sendiri', 'Lainnya']
 const PENYERAH = ['Wali kelas', 'BK', 'Sekpim']
@@ -101,7 +102,7 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
     const s = new Set([...tahun.map((t) => t.nama).filter(Boolean), tahunBawaan()])
     return [...s].sort().reverse()
   }, [tahun])
-  const [tab, setTab] = useState('ambil') // ambil | lalu
+  const [tab, setTab] = useState('ambil') // ambil | lalu | nilai
   const [th, setTh] = useState(tahun.find((t) => t.aktif)?.nama || tahunBawaan())
   const [smt, setSmt] = useState(semesterBawaan())
   const [kl, setKl] = useState('')
@@ -300,13 +301,16 @@ export default function PengambilanRaport({ siswa, kelas, me, tahun = [], reload
   return (
     <>
       <div className="tabs noprint" role="tablist">
-        {[['ambil', 'Pengambilan raport'], ['lalu', 'Raport semester sebelumnya']].map(([id, l]) => (
+        {[['ambil', 'Pengambilan raport'], ['lalu', 'Raport semester sebelumnya'], ['nilai', 'Nilai Rapot dan Rangking']].map(([id, l]) => (
           <button key={id} className="tab" role="tab" type="button" aria-selected={tab === id} onClick={() => { setTab(id); setMsg('') }}>{l}</button>
         ))}
       </div>
       {/* Kedua tab tetap terpasang agar pilihan tahun/semester masing-masing tidak hilang saat berpindah tab */}
       <div style={tab === 'lalu' ? undefined : { display: 'none' }}>
         <RaportSebelumnya siswa={siswa} boleh={boleh} daftarTahun={daftarTahun} thAwal={th} smtAwal={smt} me={me} bisaCatat={me.peran === 'admin' || me.peran === 'wali_kelas'} />
+      </div>
+      <div style={tab === 'nilai' ? undefined : { display: 'none' }}>
+        <NilaiRangking siswa={siswa} boleh={boleh} daftarTahun={daftarTahun} thAwal={th} smtAwal={smt} me={me} bisaCatat={me.peran === 'admin' || me.peran === 'wali_kelas'} />
       </div>
       <div style={tab === 'ambil' ? undefined : { display: 'none' }}>
       <section className="sheet noprint">
