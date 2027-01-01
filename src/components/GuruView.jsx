@@ -5,7 +5,7 @@ import { cetakDokumen } from '../lib/cetak'
 import TambahGuru from './TambahGuru'
 import GantiSandi from './GantiSandi'
 
-function BarisGuru({ g, reload }) {
+function BarisGuru({ g, reload, meId, onImpersonate }) {
   const [v, setV] = useState({ peran: g.peran, kelas_wali: g.kelas_wali || '', aktif: g.aktif })
   const [teks, setTeks] = useState('Simpan')
 
@@ -35,12 +35,17 @@ function BarisGuru({ g, reload }) {
         </div>
       </div>
       <label><input type="checkbox" checked={v.aktif} onChange={(e) => setV({ ...v, aktif: e.target.checked })} />Akun aktif</label>
-      <button className="btn ghost" type="button" style={{ marginTop: 12 }} onClick={simpan}>{teks}</button>
+      <div className="acts" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+        <button className="btn ghost" type="button" onClick={simpan}>{teks}</button>
+        {onImpersonate && g.id !== meId && (
+          <button className="btn ghost" type="button" title="Lihat aplikasi seperti yang dilihat akun ini" onClick={() => onImpersonate(g)}>👁️ Impersonate</button>
+        )}
+      </div>
     </div>
   )
 }
 
-export default function GuruView({ me, reloadMe, kelas = [] }) {
+export default function GuruView({ me, reloadMe, kelas = [], onImpersonate }) {
   const [p, setP] = useState({ nama: '', nip: '', no_hp: '', mapel: '' })
   const [msg, setMsg] = useState('')
   const [daftar, setDaftar] = useState([])
@@ -92,9 +97,10 @@ export default function GuruView({ me, reloadMe, kelas = [] }) {
           <button className="btn ghost" type="button" style={{ marginBottom: 12 }} onClick={() => cetakDokumen({ tipe: 'guru', guru: daftar })}>Cetak daftar guru</button>
           <p className="hint">
             Atur peran dan kelas perwalian. Wali kelas melihat kasus kelasnya, guru BK dan admin melihat semua kasus.
+            Tombol 👁️ Impersonate menampilkan aplikasi persis seperti yang dilihat akun tersebut (menu, kelas, dan data).
           </p>
           {err && <div role="alert" style={{ color: 'var(--bad)' }}>{err}</div>}
-          {daftar.map((g) => <BarisGuru key={g.id + g.peran + g.aktif + g.kelas_wali} g={g} reload={muatDaftar} />)}
+          {daftar.map((g) => <BarisGuru key={g.id + g.peran + g.aktif + g.kelas_wali} g={g} reload={muatDaftar} meId={me.id} onImpersonate={onImpersonate} />)}
         </section>
       )}
     </>

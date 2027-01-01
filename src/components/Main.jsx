@@ -17,12 +17,12 @@ import PengaturanTtd from './TtdStempel'
 import PengaturanLibur from './PengaturanLibur'
 
 // Penanda versi: bila tulisan ini tampil di bagian bawah halaman, berarti deploy sudah memakai kode terbaru.
-const APP_VERSION = '2026-12-18 · raport-diserahkan-oleh'
+const APP_VERSION = '2027-01-01 · impersonate'
 
 // Keluar: hapus juga data tersimpan di perangkat agar akun lain tidak melihatnya.
 async function keluar() {
   try { if ('caches' in window) await caches.delete('data-api') } catch (e) {}
-  try { localStorage.removeItem('profil-guru') } catch (e) {}
+  try { localStorage.removeItem('profil-guru'); sessionStorage.removeItem('impersonate') } catch (e) {}
   await sb.auth.signOut()
 }
 
@@ -47,7 +47,12 @@ const TREE_SEKPIM = [
 ]
 
 export default function Main({ user }) {
-  const [me, setMe] = useState({ id: user.id, peran: 'guru', nama: '' })
+  const [meAsli, setMe] = useState({ id: user.id, peran: 'guru', nama: '' })
+  // Impersonate (khusus Admin): tampilan mengikuti akun guru lain; tersimpan per tab browser
+  const [sebagai, setSebagai] = useState(() => { try { return JSON.parse(sessionStorage.getItem('impersonate')) } catch (e) { return null } })
+  const impersonate = meAsli.peran === 'admin' && sebagai && sebagai.id !== meAsli.id ? sebagai : null
+  const me = impersonate || meAsli
+  const userTampil = useMemo(() => (impersonate ? { ...user, id: impersonate.id, email: impersonate.email || '', user_metadata: {} } : user), [user, impersonate])
   const [kasus, setKasus] = useState([])
   const [siswa, setSiswa] = useState([])
   const [kelas, setKelas] = useState([])
@@ -95,6 +100,21 @@ export default function Main({ user }) {
     const { data, error } = await sb.from('tahun_pelajaran').select('*').order('nama', { ascending: false })
     if (!error) setTahun(data)
   }, [])
+
+  const mulaiSebagai = useCallback((g) => {
+    try { sessionStorage.setItem('impersonate', JSON.stringify(g)) } catch (e) {}
+    setSebagai(g); setHalaman('dasbor'); window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+  const berhentiSebagai = useCallback(() => {
+    try { sessionStorage.removeItem('impersonate') } catch (e) {}
+    setSebagai(null); setHalaman('guru'); window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+  // Muat ulang profil akun yang sedang di-impersonate (mis. setelah profilnya diedit)
+  const reloadSebagai = useCallback(async () => {
+    if (!sebagai) return
+    const { data } = await sb.from('guru').select('*').eq('id', sebagai.id).maybeSingle()
+    if (data) { try { sessionStorage.setItem('impersonate', JSON.stringify(data)) } catch (e) {} setSebagai(data) }
+  }, [sebagai])
 
   const reloadSiswa = useCallback(async () => { await loadSiswa(); await loadKelas() }, [loadSiswa, loadKelas])
 
@@ -152,12 +172,19 @@ export default function Main({ user }) {
         <h1>Jurnal Wali <em>Kelas</em></h1>
         <p>{fmt(today())}</p>
         <div className="acct" role="status">
-          <span>Masuk sebagai <b>{me.nama || user.email}</b> ({LABEL[me.peran] || 'Guru'}).</span>
+          <span>Masuk sebagai <b>{meAsli.nama || user.email}</b> ({LABEL[meAsli.peran] || 'Guru'}).</span>
           <button className="btn ghost" type="button" onClick={keluar}>Keluar</button>
         </div>
       </header>
 
-      {user.user_metadata?.ganti_sandi && (
+      {impersonate && (
+        <div className="acct impersonate noprint" role="alert" style={{ marginTop: 16 }}>
+          <span>👁️ Impersonate: Anda melihat aplikasi sebagai <b>{impersonate.nama || impersonate.email}</b> ({LABEL[impersonate.peran] || 'Guru'}{impersonate.kelas_wali ? ` ${impersonate.kelas_wali}` : ''}). Data yang disimpan tetap tercatat atas akun Admin.</span>
+          <button className="btn" type="button" onClick={berhentiSebagai}>Kembali ke Admin</button>
+        </div>
+      )}
+
+      {!impersonate && user.user_metadata?.ganti_sandi && (
         <div className="acct" role="alert" style={{ marginTop: 16 }}>
           <span>Anda masih memakai kata sandi awal.</span>
           <button className="btn ghost" type="button" onClick={() => buka('guru')}>Ganti sekarang</button>
@@ -174,7 +201,7 @@ export default function Main({ user }) {
         <Dasbor kasus={kasus} siswa={siswaAktif} kelas={kelasAktif} me={me} buka={buka} izin={izin} setBulanRekap={setBulanRekap} tahunAktif={tahunAktif} />
       )}
       {halaman === 'kasus' && (
-        <WaliKasus tab={kasusTab} setTab={setKasusTab} kasus={kasus} siswa={siswaAktif} kelas={kelasAktif} me={me} user={user}
+        <WaliKasus tab={kasusTab} setTab={setKasusTab} kasus={kasus} siswa={siswaAktif} kelas={kelasAktif} me={me} user={userTampil}
           reload={loadKasus} bulan={bulanRekap} setBulan={setBulanRekap} />
       )}
       {halaman === 'mufrodat' && izin('mufrodat') && <SetoranMufrodat siswa={siswaAktif} kelas={kelasAktif} me={me} />}
@@ -184,7 +211,7 @@ export default function Main({ user }) {
           reloadSiswa={reloadSiswa} reloadKelas={loadKelas} reloadMe={loadMe} tahun={tahun} reloadTahun={loadTahun} />
       )}
       {halaman === 'induk' && izin('induk') && <BukuInduk siswa={siswa} kelas={kelas} me={me} reload={reloadSiswa} />}
-      {halaman === 'guru' && <GuruView me={me} reloadMe={loadMe} kelas={kelasAktif} />}
+      {halaman === 'guru' && <GuruView me={me} reloadMe={impersonate ? reloadSebagai : loadMe} kelas={kelasAktif} onImpersonate={impersonate ? null : mulaiSebagai} />}
       {halaman === 'raport' && izin('raport') && <div className="layanan"><PengambilanRaport siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} reload={reloadSiswa} /></div>}
       {halaman === 'tanggungan' && izin('tanggungan') && <div className="layanan"><Tanggungan siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} /></div>}
       {halaman === 'kartu' && izin('kartu') && <div className="layanan"><PengambilanKartu siswa={siswaAktif} kelas={kelasAktif} me={me} tahun={tahun} /></div>}
